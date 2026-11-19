@@ -27,8 +27,8 @@ Page({
     const achievement = this.data.achievement;
     const user = app.globalData.user || null;
     const shareTitle = user && user.nickName
-      ? `遛遛 | ${user.nickName} 邀你一起 citywalk`
-      : '遛遛 | 邀你一起 citywalk';
+      ? `遛遛东澳 | ${user.nickName} 邀你一起逛岛`
+      : '遛遛东澳 | 邀你一起逛岛';
     return {
       title: shareTitle,
       path: achievement
@@ -42,8 +42,8 @@ Page({
     const achievement = this.data.achievement;
     const user = app.globalData.user || null;
     const shareTitle = user && user.nickName
-      ? `遛遛 | ${user.nickName} 邀你一起 citywalk`
-      : '遛遛 | 邀你一起 citywalk';
+      ? `遛遛东澳 | ${user.nickName} 邀你一起逛岛`
+      : '遛遛东澳 | 邀你一起逛岛';
     return {
       title: shareTitle,
       query: achievement ? `id=${encodeURIComponent(achievement.id)}` : '',

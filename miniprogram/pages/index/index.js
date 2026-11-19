@@ -1586,10 +1586,10 @@ function buildHomeShareTitle(data = {}) {
 function buildBrandedHomeShareTitle(data = {}) {
   const user = app.globalData.user || null;
   if (user && user.nickName) {
-    return `遛遛 | ${user.nickName} 邀你一起 citywalk`;
+    return `遛遛东澳 | ${user.nickName} 邀你一起逛岛`;
   }
 
-  return '遛遛 | 邀你一起 citywalk';
+  return '遛遛东澳 | 邀你一起逛岛';
 }
 
 function explainNearbyPoiError(error) {
@@ -1672,6 +1672,17 @@ Page({
   },
 
   onLoad() {
+    // 二期｜同 AppID 裁剪：入口统一收敛到「东澳岛」。
+    // 这一页必须留在 app.json 的 pages 里，否则已经发在群里的旧链接会白屏；
+    // 原先的城市漫步逻辑保留在下方（不再执行），便于需要时直接删掉本段重定向回滚。
+    wx.reLaunch({
+      url: '/pages/dongao/dongao',
+      fail: () => {
+        wx.switchTab({ url: '/pages/dongao/dongao' });
+      },
+    });
+    return;
+
       this.locationResolveToken = 0;
       this.generationStageTimer = null;
       this.generationRequestCache = {
@@ -1713,7 +1724,7 @@ Page({
   onShareAppMessage() {
     return {
       title: buildBrandedHomeShareTitle(this.data),
-      path: '/pages/index/index',
+      path: '/pages/dongao/dongao',
     };
   },
 
@@ -2612,7 +2623,7 @@ Page({
         success: (res) => {
           if (res.confirm) {
             app.setPendingNavigation({
-              url: '/pages/index/index',
+              url: '/pages/dongao/dongao',
               mode: 'switchTab',
             });
             wx.switchTab({ url: '/pages/profile/profile' });
@@ -2724,7 +2735,7 @@ Page({
         success: (res) => {
           if (res.confirm) {
             app.setPendingNavigation({
-              url: '/pages/index/index',
+              url: '/pages/dongao/dongao',
               mode: 'switchTab',
             });
             wx.switchTab({ url: '/pages/profile/profile' });

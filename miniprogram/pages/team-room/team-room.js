@@ -22,10 +22,10 @@ function buildInviteShareTitle() {
   const app = getApp();
   const user = app.globalData.user || null;
   if (user && user.nickName) {
-    return `遛遛 | ${user.nickName} 邀你一起 citywalk`;
+    return `遛遛东澳 | ${user.nickName} 邀你一起逛岛`;
   }
 
-  return '遛遛 | 邀你一起 citywalk';
+  return '遛遛东澳 | 邀你一起逛岛';
 }
 
 function explainRoomStatus(status) {
@@ -223,7 +223,7 @@ Page({
       setTimeout(() => {
         wx.navigateBack({
           fail: () => {
-            wx.switchTab({ url: '/pages/index/index' });
+            wx.switchTab({ url: '/pages/dongao/dongao' });
           },
         });
       }, 500);

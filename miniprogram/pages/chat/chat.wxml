@@ -1,0 +1,23 @@
+<view class="page-shell chat-page">
+  <view class="chat-hero">
+    <view class="chat-badge">问问遛遛</view>
+    <view class="chat-title">岛上有一只爱带路的小猫</view>
+    <view class="chat-subtitle">路线、吃饭、船班、日落，等你上岛后再慢慢聊。</view>
+  </view>
+
+  <view class="chat-card">
+    <view class="chat-status">
+      <view class="chat-status-dot"></view>
+      <view class="chat-status-text">遛遛还在岛上认路</view>
+    </view>
+    <view class="chat-copy">
+      对话功能还在准备。等岛上的点位、船班和吃饭的地方都记熟，你就能在这里直接问它。
+    </view>
+    <view class="chat-examples">
+      <view class="chat-examples-label">之后可以直接问</view>
+      <view wx:for="{{examples}}" wx:key="*this" class="chat-example">{{item}}</view>
+    </view>
+    <view class="primary-btn chat-cta" bindtap="onExploreTap">先去看看推荐点位</view>
+    <view class="chat-tip">探索页会按你的时间、体力和同行的人推荐一条能马上出发的路线。</view>
+  </view>
+</view>

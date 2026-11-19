@@ -89,7 +89,17 @@
 
 ## 页面级约束
 
-### 探索页 `miniprogram/pages/index`
+### 二期入口 `miniprogram/pages/dongao`（2026-11-19 起，同 AppID 裁剪）
+
+- 小程序只保留东澳岛体验，四 tab 为 探索 `pages/dongao` / 问问遛遛 `pages/chat` / 历史足迹 `pages/history` / 我的 `pages/profile`。
+- `pages/index` 降级为兜底页：`onLoad` 第一件事是 `reLaunch` 到 `pages/dongao/dongao`，只负责接住已经发出去的旧链接；不要在这个页面里加新功能。
+- 同行页面（`team-*`）继续注册、`history` 零改动：不要清空同行记录，也不要改 `albumStats` 的统计口径。
+- 分享落点统一 `/pages/dongao/dongao`，品牌口径「遛遛东澳」。
+- 东澳岛页的规则见 `docs/遛遛东澳二期设计说明.md`；页面结构以那份实现说明为准。
+
+### 探索页 `miniprogram/pages/index`（City Walk 旧版，已冻结）
+
+> 二期起该页只做兜底转运，以下规则仅在回滚到旧入口时参考。
 
 - 保持“两步式”主流程：先设置探索点，再生成主题。
 - 未设置探索点时，不允许生成主题或开始漫步。

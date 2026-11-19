@@ -23,10 +23,10 @@ function explainProfileSaveFailure(error, fallbackTitle) {
 function buildProfileShareTitle(data = {}) {
   const user = data.user || null;
   if (user && user.nickName) {
-    return `遛遛 | ${user.nickName} 邀你一起 citywalk`;
+    return `遛遛东澳 | ${user.nickName} 邀你一起逛岛`;
   }
 
-  return '遛遛 | 邀你一起 citywalk';
+  return '遛遛东澳 | 邀你一起逛岛';
 }
 
 Page({
@@ -50,7 +50,7 @@ Page({
   onShareAppMessage() {
     return {
       title: buildProfileShareTitle(this.data),
-      path: '/pages/index/index',
+      path: '/pages/dongao/dongao',
     };
   },
 

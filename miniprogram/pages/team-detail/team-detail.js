@@ -352,8 +352,8 @@ Page({
     const app = getApp();
     const user = app.globalData.user || null;
     const shareTitle = user && user.nickName
-      ? `遛遛 | ${user.nickName} 邀你一起 citywalk`
-      : '遛遛 | 邀你一起 citywalk';
+      ? `遛遛东澳 | ${user.nickName} 邀你一起逛岛`
+      : '遛遛东澳 | 邀你一起逛岛';
     return {
       title: shareTitle,
       path: `/pages/team-detail/team-detail?roomId=${encodeURIComponent(this.data.roomId)}`,
