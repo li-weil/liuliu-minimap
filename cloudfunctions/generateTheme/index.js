@@ -25,6 +25,8 @@ function buildModelRequestDebug(systemPrompt, userPrompt) {
     request: {
       model: config.model,
       temperature: 0.9,
+      max_tokens: 600,
+      thinking: { type: 'disabled' },
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: systemPrompt },

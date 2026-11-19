@@ -1,6 +1,6 @@
 {
   "apiKey": "",
   "baseUrl": "https://api.deepseek.com",
-  "model": "deepseek-v4-flash",
+  "model": "deepseek-flash",
   "timeoutMs": 15000
 }

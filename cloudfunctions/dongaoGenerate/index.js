@@ -25,7 +25,7 @@ function getAiConfig() {
   return {
     apiKey: process.env.DEEPSEEK_API_KEY || process.env.AI_API_KEY || fileConfig.apiKey || '',
     baseUrl: process.env.DEEPSEEK_BASE_URL || process.env.AI_BASE_URL || fileConfig.baseUrl || 'https://api.deepseek.com',
-    model: process.env.DEEPSEEK_CHAT_MODEL || process.env.AI_CHAT_MODEL || fileConfig.model || 'deepseek-v4-flash',
+    model: process.env.DEEPSEEK_CHAT_MODEL || process.env.AI_CHAT_MODEL || fileConfig.model || 'deepseek-flash',
   };
 }
 
@@ -91,6 +91,8 @@ async function chatJson(systemPrompt, userPrompt) {
   const requestBody = {
     model: config.model,
     temperature: 0.9,
+    max_tokens: 800,
+    thinking: { type: 'disabled' },
     response_format: { type: 'json_object' },
     messages: [
       { role: 'system', content: systemPrompt },

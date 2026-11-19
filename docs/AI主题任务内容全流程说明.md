@@ -413,8 +413,10 @@ https://api.deepseek.com
 当前代码默认模型：
 
 ```text
-deepseek-v4-flash
+deepseek-flash
 ```
+
+当前请求体固定传 `thinking: { type: 'disabled' }` 关闭思考模式，并设置 `max_tokens`（主题 600 / 组合主题 900 / 东澳 800）。若某次需要更强推理，把 thinking 改成 enabled 或传 `reasoning_effort`，并把 `AI_REQUEST_TIMEOUT_MS` 提到 30000 以上，否则容易超时走本地兜底。
 
 但模型不是由页面业务逻辑决定的。实际线上使用哪个模型，以云函数环境变量和调试面板中的 `modelRequest.request.model` 为准。历史文档里出现过 `qwen3.5-plus`、`deepseek-v3.2` 推荐口径，当前不要把它们当成代码默认值。
 

@@ -1,7 +1,7 @@
 const assert = require('assert');
 
 const EXPECTED_BASE_URL = 'https://api.deepseek.com';
-const EXPECTED_MODEL = 'deepseek-v4-flash';
+const EXPECTED_MODEL = 'deepseek-flash';
 
 function resetEnv() {
   delete process.env.AI_API_KEY;
