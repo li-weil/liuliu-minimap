@@ -1,87 +1,137 @@
 const { recommendSpots, generateMission } = require('../../services/dongao');
+const { dongaoProfileEnabled, dongaoPreviewEnabled, debugGenerationPanel } = require('../../utils/config');
+const profileLib = require('../../utils/dongao-profile');
+const rankLib = require('../../utils/dongao-rank');
+const {
+  listAreas,
+  listAllSpots,
+  findArea,
+  isOnIsland,
+  distanceFromIslandCenter,
+  DONGAO_ISLAND_CENTER,
+} = require('../../utils/dongao-spots');
 
 const REFRESH_INTERVAL_MS = 30000;
+const MAX_HISTORY_CARDS = 10;
 const GENERATION_STEPS = [
   { key: 'spot', label: '读取景点' },
   { key: 'weather', label: '整理天气' },
   { key: 'mission', label: '生成任务' },
 ];
 
-// Hardcoded spot list for debug location picker (name + coords)
-const DEBUG_SPOTS = [
-  { n:"小竹湾沙滩", c:"113.702558,22.025959" },{ n:"月伴湾（大竹湾沙滩）", c:"113.706455,22.02521" },
-  { n:"听涛步道", c:"113.721752,22.027634" },{ n:"灵犀台", c:"113.71744,22.029065" },
-  { n:"仙鹊桥", c:"113.718806,22.029352" },{ n:"将军石林", c:"113.721741,22.026729" },
-  { n:"铳城", c:"113.721045,22.024948" },{ n:"烽火台", c:"113.721297,22.024500" },
-  { n:"东澳岛海关遗址", c:"113.719920,22.024427" },{ n:"摩崖石刻", c:"113.716646,22.021648" },
-  { n:"水手房遗址", c:"113.719665,22.023909" },{ n:"映月滩", c:"113.718855,22.023563" },
-  { n:"东澳湾", c:"113.713536,22.017373" },{ n:"婚礼堂", c:"113.696811,22.021783" },
-  { n:"蜜月阁", c:"113.700040,22.021650" },{ n:"森林栈道", c:"113.698689,22.022294" },
-  { n:"心心相印", c:"113.698871,22.023401" },{ n:"斜行电梯", c:"113.698773,22.022203" },
-  { n:"观海亭", c:"113.698489,22.02068" },{ n:"观月亭", c:"113.701011,22.019421" },
-  { n:"滨海栈道", c:"113.701571,22.018294" },{ n:"南沙湾沙滩", c:"113.705085,22.018745" },
-  { n:"月牙环", c:"113.704917,22.018557" },{ n:"东澳湾沙滩", c:"113.713536,22.017373" },
-  { n:"音乐阶梯", c:"113.71386,22.01695" },{ n:"万觅书店", c:"113.714008,22.017000" },
-  { n:"大王庙", c:"113.716481,22.018602" },{ n:"万山海洋生物科普馆", c:"113.712819,22.017317" },
-  { n:"风车山", c:"113.711937,22.024095" },{ n:"求子泉", c:"113.710299,22.020329" },
-  { n:"揽海台", c:"113.715349,22.009314" },{ n:"开心石", c:"113.721859,22.021531" },
-  { n:"罗刀湾石滩", c:"113.723084,22.021499" },{ n:"山海经书屋", c:"113.725625,22.021175" },
-  { n:"飞鹰驿站", c:"113.719539,22.011468" },{ n:"叠石", c:"113.719356,22.011191" },
-  { n:"夕阳驿站", c:"113.708201,22.011768" },{ n:"东澳岛旅游度假区", c:"113.712927,22.019270" },
-  { n:"东澳岛蜜月山风景区", c:"113.698796,22.022256" },{ n:"东澳岛-观海平台", c:"113.725794,22.021320" },
-  { n:"东澳岛-海龙泉", c:"113.718080,22.023159" },{ n:"东澳岛-风荡石", c:"113.717052,22.022009" },
-  { n:"东澳岛-石景长廊", c:"113.716267,22.020814" },{ n:"东澳岛-双豚出海", c:"113.716664,22.021403" },
-  { n:"东澳岛-自在佛", c:"113.719937,22.023994" },{ n:"钻石银滩(南沙湾)", c:"113.704710,22.018668" },
-  { n:"东澳湾灯桩", c:"113.715989,22.020312" },{ n:"东澳岛蜜月山景区山海云道", c:"113.704251,22.020812" },
-  { n:"万海平波", c:"113.716655,22.021730" },{ n:"观月台", c:"113.701011,22.019421" },
-  { n:"东澳岛-铳城亭", c:"113.721045,22.024948" },{ n:"街心公园", c:"113.714679,22.019882" },
-  { n:"珠海东澳岛万豪度假酒店", c:"113.703981,22.025062" },{ n:"阿丽拉珠海东澳岛", c:"113.706530,22.009122" },
-  { n:"珠海东澳岛安麓酒店", c:"113.726610,22.020223" },{ n:"格力东澳大酒店", c:"113.703204,22.019507" },
-  { n:"珠海东澳岛可域度假村", c:"113.706252,22.015404" },{ n:"万觅餐吧", c:"113.714015,22.017014" },
-  { n:"东发海鲜酒家", c:"113.715075,22.020275" },{ n:"是旦有愉食堂", c:"113.714420,22.020122" },
-  { n:"是旦海鲜餐厅", c:"113.713932,22.018573" },{ n:"潮汐咖啡", c:"113.715475,22.020075" },
-  { n:"精致拾光", c:"113.714515,22.019481" },{ n:"聚鲜楼", c:"113.714792,22.019740" },
-  { n:"东澳岛游客服务中心", c:"113.715672,22.020272" },
-];
+function readProfile() {
+  try {
+    return profileLib.sanitizeProfile(wx.getStorageSync(profileLib.PROFILE_STORAGE_KEY));
+  } catch (error) {
+    return profileLib.createEmptyProfile();
+  }
+}
+
+function saveProfile(profile) {
+  try {
+    wx.setStorageSync(profileLib.PROFILE_STORAGE_KEY, profile);
+  } catch (error) {
+    // 存不进去也不阻塞体验，下次进入会重新问一次。
+  }
+}
+
+// 首屏的一句话画像：让人一眼知道「这条推荐是按什么挑的」。
+function buildProfileKicker(profile) {
+  const labels = profileLib.describeProfile(profile);
+  const parts = [];
+  if (labels.primaryLabel) parts.push(labels.primaryLabel);
+  if (labels.durationLabel) parts.push(labels.durationLabel);
+  if (labels.energyLabel) parts.push(labels.energyLabel);
+  return parts.join(' · ');
+}
+
+// 定位失败的三种口径：拒授权 / 超时 / 其他。文案必须给出下一步。
+function describeLocationError(error) {
+  const message = String((error && (error.errMsg || error.message)) || '').toLowerCase();
+  if (message.indexOf('auth') >= 0 || message.indexOf('deny') >= 0 || message.indexOf('authorize') >= 0 || message.indexOf('permission') >= 0) {
+    return {
+      title: '还没打开定位',
+      text: '没有定位权限，就不知道该推荐离你最近的哪个点位。可以先去设置里打开定位，或者先看看岛上有什么。',
+    };
+  }
+  if (message.indexOf('timeout') >= 0) {
+    return {
+      title: '这次定位超时了',
+      text: '可能是网络或信号不稳。再点一次开始试试，或者先看看岛上有什么。',
+    };
+  }
+  return {
+    title: '这次没定上位',
+    text: '再点一次开始试试，或者先看看岛上有什么。',
+  };
+}
 
 Page({
   data: {
     phase: 'ready',
+    showCard: false,
     currentCard: null,
-    generatingSpotName: '',
-    recommendList: [],
-    eliminatedNames: [],
+    cardReason: '',
+    cardMotion: '',
     historyCards: [],
     cardIndex: 0,
-    weatherLine: '',
+    recommendList: [],
+    eliminatedNames: [],
+    isPreviewMode: false,
+    profile: null,
+    profileLabels: null,
+    profileKicker: '',
+    questions: [],
+    showQuestionnaire: false,
+    profileEnabled: dongaoProfileEnabled,
+    previewEnabled: dongaoPreviewEnabled,
+    locationErrorTitle: '',
+    locationErrorText: '',
+    errorMsg: '',
+    generatingSpotName: '',
+    generationProgress: 0,
+    generationStepIndex: 0,
+    generationSteps: GENERATION_STEPS,
+    previewOpen: false,
+    previewAreas: [],
+    previewAreaId: '',
+    previewAreaName: '',
+    previewSpots: [],
+    devToolsEnabled: !!debugGenerationPanel,
     showDevTools: false,
     devLog: '',
+    devSpotNames: [],
+    debugSpotIndex: -1,
     devModelInputText: '',
     devModelOutputText: '',
     devDebugTitle: '',
     devDebugText: '',
     showDebugDetail: false,
-    errorMsg: '',
-    debugSpotIndex: -1,
-    debugSpotName: '',
-    allSpotNames: [],
-    locationModeLabel: '未定位',
-    cardMotion: '',
-    generationProgress: 0,
-    generationStepIndex: 0,
-    generationSteps: GENERATION_STEPS,
-    preference: 'general',
   },
 
   onLoad() {
-    this.setData({ allSpotNames: DEBUG_SPOTS.map(s => s.n) });
+    const profile = readProfile();
+    const labels = profileLib.describeProfile(profile);
+    const fresh = profileLib.isProfileFresh(profile, Date.now());
+    const needQuestionnaire = dongaoProfileEnabled && !fresh;
+    this.setData({
+      profile,
+      profileLabels: labels,
+      profileKicker: buildProfileKicker(profile),
+      questions: profileLib.getQuestions(),
+      showQuestionnaire: needQuestionnaire,
+      phase: needQuestionnaire ? 'needProfile' : 'ready',
+      previewAreas: listAreas().map((area) => ({
+        id: area.id,
+        name: area.name,
+        count: area.spots.length,
+      })),
+      devSpotNames: listAllSpots().map((spot) => spot.name),
+    });
   },
 
   onUnload() {
-    if (this._refreshTimer) {
-      clearInterval(this._refreshTimer);
-      this._refreshTimer = null;
-    }
+    this._stopRefreshTimer();
     this._stopGenerationLoading();
     if (this._cardMotionTimer) {
       clearTimeout(this._cardMotionTimer);
@@ -93,77 +143,155 @@ Page({
     }
   },
 
-  async startFlow() {
-    if (this._refreshTimer) {
-      clearInterval(this._refreshTimer);
-      this._refreshTimer = null;
+  // === 问卷 === 问卷只补画像，不阻塞看内容：答完先存本地，再按新画像生成。
+  onQuestionnaireFinish(event) {
+    const detail = event && event.detail ? event.detail : {};
+    const answers = detail.answers && typeof detail.answers === 'object' ? detail.answers : {};
+    const skipped = Array.isArray(detail.skipped) ? detail.skipped : [];
+    // 带上旧画像：重测时保留对话累计的 signals / signalCount（设计说明 §4.6），只重算客群与 needs。
+    const profile = profileLib.scoreProfile(answers, {
+      skipped,
+      answeredAt: Date.now(),
+      profile: this.data.profile,
+    });
+    saveProfile(profile);
+    const labels = profileLib.describeProfile(profile);
+    this.setData({
+      profile,
+      profileLabels: labels,
+      profileKicker: buildProfileKicker(profile),
+      showQuestionnaire: false,
+      phase: 'ready',
+    });
+    this.log('画像已更新: ' + profile.primary + ' / needs=' + (profile.needs || []).join(','));
+    const lastSpot = this._lastSpot;
+    if (lastSpot) {
+      this.generateAndShow(lastSpot, { isPreview: !!this.data.isPreviewMode });
     }
-    this.setData({ phase: 'locating', errorMsg: '' });
+  },
+
+  // === 主链路 === 大按钮 → 定位 → 岛内推荐 / 岛外预览
+  async onStartTap() {
+    if (this.data.phase === 'locating' || this.data.phase === 'loading') return;
+    this.setData({ phase: 'locating', locationErrorTitle: '', locationErrorText: '' });
     try {
-      const loc = await this.getLocation();
-      this._lastRecommendLoc = loc;
-      const { spots } = await recommendSpots(loc.latitude, loc.longitude);
-      if (!spots || spots.length === 0) {
-        wx.showToast({ title: '暂无景点数据', icon: 'none' });
-        this.setData({ phase: 'ready' });
+      const location = await this.getLocation();
+      this._lastLoc = location;
+      if (!isOnIsland(location.latitude, location.longitude)) {
+        const distance = distanceFromIslandCenter(location.latitude, location.longitude);
+        const distanceText = rankLib.formatDistance(distance);
+        this.setData({
+          phase: 'ready',
+          locationErrorTitle: '你离东澳岛还有' + (distanceText ? ' ' + distanceText : '一段距离'),
+          locationErrorText: '先看看岛上有什么：按片区挑一个点位，也能生成一条任务；上岛后点开始就会按你的实时位置推荐。',
+        });
+        if (this.data.previewEnabled) {
+          this.openPreview();
+        }
         return;
       }
-      this.setData({ recommendList: spots, eliminatedNames: [] });
-      this._startRefreshTimer();
-      await this.generateAndShow(spots[0]);
-    } catch (err) {
-      console.error('startFlow error:', err);
+      await this.loadRecommendAndShow(location);
+    } catch (error) {
+      const described = describeLocationError(error);
       this.setData({
         phase: 'ready',
-        errorMsg: err.message || '网络开小差了，再点一次试试',
-        showDevTools: true,
+        locationErrorTitle: described.title,
+        locationErrorText: described.text,
       });
-      this.log('启动失败: ' + (err.message || '未知错误'));
+      this.log('定位失败: ' + ((error && (error.errMsg || error.message)) || '未知'));
     }
   },
 
   getLocation() {
-    // Debug: use selected spot as location
-    const { debugSpotIndex } = this.data;
-    if (debugSpotIndex >= 0 && DEBUG_SPOTS[debugSpotIndex]) {
-      const [lng, lat] = DEBUG_SPOTS[debugSpotIndex].c.split(',').map(Number);
-      return Promise.resolve({ latitude: lat, longitude: lng });
-    }
-
     return new Promise((resolve, reject) => {
       wx.getLocation({
         type: 'gcj02',
         success: resolve,
-        fail: () => {
-          reject(new Error('定位失败，请手动授权定位或选择岛上景点模拟位置'));
-        },
+        fail: reject,
       });
     });
   },
 
-  async generateAndShow(spot) {
+  async loadRecommendAndShow(location) {
+    this.setData({ isPreviewMode: false, locationErrorTitle: '', locationErrorText: '' });
+    try {
+      const result = await recommendSpots(location.latitude, location.longitude, this.data.eliminatedNames);
+      const spots = result && Array.isArray(result.spots) ? result.spots : [];
+      if (!spots.length) {
+        this.setData({
+          phase: 'ready',
+          locationErrorTitle: '附近暂时没有可用点位',
+          locationErrorText: '可以先看看岛上有什么，或者在岛上换个位置再点一次开始。',
+        });
+        return;
+      }
+      const ranked = this.rankSpots(spots);
+      this.setData({ recommendList: ranked, phase: 'ready' });
+      this._startRefreshTimer();
+      await this.generateAndShow(ranked[0], { isPreview: false });
+    } catch (error) {
+      this.setData({
+        phase: 'ready',
+        locationErrorTitle: '推荐没加载出来',
+        locationErrorText: '网络可能不稳，稍后再点一次开始。',
+      });
+      this.log('推荐失败: ' + ((error && error.message) || '未知'));
+    }
+  },
+
+  rankSpots(spots) {
+    const profile = this.data.profile || {};
+    const context = {
+      primary: profile.primary || 'general',
+      secondary: profile.secondary || '',
+      period: rankLib.resolvePeriod(new Date()),
+      seenNames: this.data.historyCards.map((card) => card.spotName),
+      checkedNames: [],
+    };
+    return rankLib.rankSpots(spots, context);
+  },
+
+  async generateAndShow(spot, options) {
+    const isPreview = !!(options && options.isPreview);
+    if (!spot || !spot.map_name) return;
+    this._lastSpot = spot;
     this._startGenerationLoading(spot);
+    const profile = this.data.profile || {};
     try {
       const result = await generateMission(spot.map_name, {
-        preference: this.data.preference || 'general',
+        preference: profile.primary || 'general',
+        needs: profile.needs,
+        energy: profile.energy,
+        duration: profile.duration,
         recentMissions: this.data.historyCards.slice(0, 3).map((item) => item.mission),
       });
       this._stopGenerationLoading();
       this._cacheModelDebug(result.debug);
+      const distanceText = isPreview ? '' : (Number(spot.distance) > 0 ? rankLib.formatDistance(spot.distance) : '');
+      const reason = isPreview ? '' : rankLib.buildRecommendReason(spot);
       const card = {
         mode: result.mode === 'food' ? 'food' : 'spot',
         mission: result.mission,
         tips: result.tips,
         safetyNote: result.safetyNote,
         spotName: spot.map_name,
-        distance: spot.distance ? `${Math.round(spot.distance)}m` : '',
-        coords: spot.coords,
+        coords: spot.coords || '',
         lat: spot.lat,
         lng: spot.lng,
+        distanceText,
+        reason,
+        isPreview,
+        category: spot.category || 'spot',
+        area: spot.area || '',
+        audiences: Array.isArray(spot.audiences) ? spot.audiences : [],
+        bestTime: spot.bestTime || '',
+        duration: spot.duration || '',
       };
-      const historyCards = [card, ...this.data.historyCards];
+      const historyCards = [card].concat(this.data.historyCards).slice(0, MAX_HISTORY_CARDS);
       this.setData({
         currentCard: card,
+        cardReason: reason,
+        showCard: true,
         historyCards,
         cardIndex: 0,
         phase: 'ready',
@@ -173,109 +301,22 @@ Page({
         cardMotion: 'card-enter-left',
       });
       this._clearCardMotionSoon();
-    } catch (err) {
+    } catch (error) {
       this._stopGenerationLoading();
-      console.error('generateAndShow error:', err);
-      wx.showToast({ title: '生成失败，请重试', icon: 'none' });
-      this.setData({ phase: 'ready', generatingSpotName: '' });
+      const hadCard = !!this.data.currentCard;
+      this.setData({
+        phase: 'ready',
+        generatingSpotName: '',
+        showCard: hadCard,
+        errorMsg: hadCard ? '这条任务没生成出来，可以左滑换一个。' : '任务没生成出来，再点一次开始试试。',
+      });
+      this.log('生成失败: ' + ((error && error.message) || '未知'));
     }
-  },
-
-  _startRefreshTimer() {
-    if (this._refreshTimer) clearInterval(this._refreshTimer);
-    this._refreshTimer = setInterval(async () => {
-      try {
-        const loc = this._lastRecommendLoc;
-        if (!loc) return;
-        const { spots } = await recommendSpots(loc.latitude, loc.longitude, this.data.eliminatedNames);
-        if (spots && spots.length > 0) {
-          this.setData({ recommendList: spots });
-        }
-      } catch (e) { /* silent */ }
-    }, REFRESH_INTERVAL_MS);
-  },
-
-  // Touch handling for swipe
-  onTouchStart(e) {
-    this._touchStartX = e.touches[0].clientX;
-  },
-
-  onTouchEnd(e) {
-    const deltaX = e.changedTouches[0].clientX - (this._touchStartX || 0);
-    const threshold = 60;
-    if (Math.abs(deltaX) < threshold) return;
-
-    if (deltaX < 0) {
-      if (this.data.cardIndex === 0) {
-        this.onSwipeLeftNew();
-      } else {
-        this.onSwipeLeftBack();
-      }
-    } else {
-      this.onSwipeRightHistory();
-    }
-  },
-
-  onSwipeLeftNew() {
-    if (this.data.phase !== 'ready') return;
-    this.setData({ phase: 'choosing' });
-  },
-
-  async onNewMission() {
-    const spot = this.data.recommendList.find(
-      s => s.map_name === this.data.currentCard.spotName
-    );
-    if (spot) {
-      await this.generateAndShow(spot);
-    } else {
-      const next = this.data.recommendList[0];
-      if (next) await this.generateAndShow(next);
-    }
-  },
-
-  async onNewSpot() {
-    const eliminatedNames = [...this.data.eliminatedNames, this.data.currentCard.spotName];
-    const nextSpot = this.data.recommendList.find(
-      s => !eliminatedNames.includes(s.map_name)
-    );
-    if (!nextSpot) {
-      wx.showToast({ title: '附近没有更多景点了', icon: 'none' });
-      this.setData({ phase: 'ready' });
-      return;
-    }
-    this.setData({ eliminatedNames });
-    await this.generateAndShow(nextSpot);
-  },
-
-  onSwipeRightHistory() {
-    if (this.data.phase !== 'ready') return;
-    const nextIndex = this.data.cardIndex + 1;
-    if (nextIndex >= this.data.historyCards.length) {
-      wx.showToast({ title: '没有更早的卡片了', icon: 'none' });
-      return;
-    }
-    this._animateCardSwitch('right', {
-      cardIndex: nextIndex,
-      currentCard: this.data.historyCards[nextIndex],
-    });
-  },
-
-  onSwipeLeftBack() {
-    const prevIndex = this.data.cardIndex - 1;
-    if (prevIndex < 0) return;
-    this._animateCardSwitch('left', {
-      cardIndex: prevIndex,
-      currentCard: this.data.historyCards[prevIndex],
-    });
-  },
-
-  onCancelChoose() {
-    this.setData({ phase: 'ready' });
   },
 
   onNavigateToSpot() {
     const card = this.data.currentCard;
-    if (!card || !card.lat || !card.lng) return;
+    if (!card || card.isPreview || !card.lat || !card.lng) return;
     wx.openLocation({
       latitude: card.lat,
       longitude: card.lng,
@@ -311,87 +352,195 @@ Page({
     wx.navigateTo({ url: '/pages/record/record' });
   },
 
-  // === Dev tools ===
-
-  toggleDevTools() {
-    this.setData({ showDevTools: !this.data.showDevTools });
+  // === 左滑换内容 / 右滑看本次会话历史（跨会话历史交给「历史足迹」）===
+  onTouchStart(event) {
+    this._touchStartX = event.touches[0].clientX;
   },
 
-  showModelInput() {
-    this._showDebugText('模型原始输入', this.data.devModelInputText);
-  },
-
-  showModelOutput() {
-    this._showDebugText('模型原始输出', this.data.devModelOutputText);
-  },
-
-  closeDebugDetail() {
-    this.setData({ showDebugDetail: false });
-  },
-
-  noop() {},
-
-  log(msg) {
-    const time = new Date().toLocaleTimeString();
-    this.setData({ devLog: `[${time}] ${msg}\n` + (this.data.devLog || '') });
-  },
-
-  async devInitSpots() {
-    this.log('初始化 spots 集合...');
-    wx.showLoading({ title: '初始化中' });
-    try {
-      const res = await wx.cloud.callFunction({ name: 'initDongaoSpots' });
-      wx.hideLoading();
-      this.log('完成: ' + JSON.stringify(res.result));
-      wx.showToast({ title: '初始化完成', icon: 'success' });
-    } catch (err) {
-      wx.hideLoading();
-      this.log('失败: ' + err.message);
-      wx.showToast({ title: '初始化失败', icon: 'error' });
+  onTouchEnd(event) {
+    if (!this.data.showCard) return;
+    const deltaX = event.changedTouches[0].clientX - (this._touchStartX || 0);
+    if (Math.abs(deltaX) < 60) return;
+    if (deltaX < 0) {
+      if (this.data.cardIndex === 0) {
+        this.onSwipeLeftNew();
+      } else {
+        this.onSwipeLeftBack();
+      }
+    } else {
+      this.onSwipeRightHistory();
     }
   },
 
-  async devTestRecommend() {
-    this.log('测试推荐...');
-    wx.showLoading({ title: '查询中' });
-    try {
-      const loc = await this.getLocation();
-      const { spots } = await recommendSpots(loc.latitude, loc.longitude);
-      wx.hideLoading();
-      this.setData({ recommendList: spots, eliminatedNames: [] });
-      const names = spots.slice(0, 5).map((s, index) => {
-        const rank = s.sortRank || index + 1;
-        const distance = Number.isFinite(Number(s.distance)) ? `${Math.round(Number(s.distance))}m` : '未知距离';
-        const source = s.distanceSource === 'database' ? 'db' : 'calc';
-        return `#${rank} ${s.map_name}(${distance}/${source})`;
-      }).join(', ');
-      this.log('数据库推荐顺序: ' + names);
-      wx.showToast({ title: `找到 ${spots.length} 个景点`, icon: 'success' });
-    } catch (err) {
-      wx.hideLoading();
-      this.log('失败: ' + err.message);
-      wx.showToast({ title: '推荐失败', icon: 'error' });
-    }
+  onSwipeLeftNew() {
+    if (this.data.phase !== 'ready') return;
+    this.setData({ phase: 'choosing' });
   },
 
-  onDebugSpotChange(e) {
-    const index = parseInt(e.detail.value);
-    const spot = DEBUG_SPOTS[index];
-    if (!spot) return;
-    this.setData({
-      debugSpotIndex: index,
-      debugSpotName: spot.n,
-      locationModeLabel: '模拟位置',
-      eliminatedNames: [],
+  async onNewMission() {
+    const spot = this._findCurrentSpot();
+    if (!spot) {
+      this.setData({ phase: 'ready' });
+      wx.showToast({ title: '预览模式先回开始重新选', icon: 'none' });
+      return;
+    }
+    await this.generateAndShow(spot, { isPreview: !!this.data.currentCard && this.data.currentCard.isPreview });
+  },
+
+  async onNewSpot() {
+    const card = this.data.currentCard;
+    const eliminatedNames = this.data.eliminatedNames.concat(card ? [card.spotName] : []);
+    const nextSpot = this.data.recommendList.find((spot) => eliminatedNames.indexOf(spot.map_name) < 0);
+    if (!nextSpot) {
+      wx.showToast({ title: '附近没有更多点位了', icon: 'none' });
+      this.setData({ phase: 'ready' });
+      return;
+    }
+    this.setData({ eliminatedNames });
+    await this.generateAndShow(nextSpot, { isPreview: false });
+  },
+
+  _findCurrentSpot() {
+    const card = this.data.currentCard;
+    if (!card) return null;
+    const found = this.data.recommendList.find((spot) => spot.map_name === card.spotName);
+    if (found) return found;
+    if (card.isPreview && this._lastSpot) return this._lastSpot;
+    return null;
+  },
+
+  onSwipeRightHistory() {
+    if (this.data.phase !== 'ready') return;
+    const nextIndex = this.data.cardIndex + 1;
+    if (nextIndex >= this.data.historyCards.length) {
+      wx.showToast({ title: '没有更早的卡片了', icon: 'none' });
+      return;
+    }
+    this._animateCardSwitch('right', {
+      cardIndex: nextIndex,
+      currentCard: this.data.historyCards[nextIndex],
+      cardReason: this.data.historyCards[nextIndex].reason || '',
     });
-    this.log('模拟定位: ' + spot.n + ' (' + spot.c + ')');
-    this.startFlow();
   },
 
+  onSwipeLeftBack() {
+    const prevIndex = this.data.cardIndex - 1;
+    if (prevIndex < 0) return;
+    this._animateCardSwitch('left', {
+      cardIndex: prevIndex,
+      currentCard: this.data.historyCards[prevIndex],
+      cardReason: this.data.historyCards[prevIndex].reason || '',
+    });
+  },
+
+  onCancelChoose() {
+    this.setData({ phase: 'ready' });
+  },
+
+  // === 岛外预览：片区 → 点位 → 用该点位坐标生成任务，卡片挂「预览」角标 ===
+  openPreview() {
+    if (!this.data.previewEnabled) return;
+    this.setData({
+      previewOpen: true,
+      previewSpots: [],
+      previewAreaId: '',
+      previewAreaName: '',
+    });
+    this._ensurePreviewMeta();
+  },
+
+  onPreviewTap() {
+    this.openPreview();
+  },
+
+  onPreviewClose() {
+    this.setData({ previewOpen: false });
+  },
+
+  onPreviewAreaTap(event) {
+    const areaId = event.currentTarget.dataset.id;
+    const area = findArea(areaId);
+    if (!area) return;
+    this.setData({
+      previewAreaId: area.id,
+      previewAreaName: area.name,
+      previewSpots: area.spots.map((spot) => ({
+        name: spot.name,
+        latitude: spot.latitude,
+        longitude: spot.longitude,
+      })),
+    });
+  },
+
+  onPreviewBack() {
+    this.setData({ previewAreaId: '', previewAreaName: '', previewSpots: [] });
+  },
+
+  async onPreviewSpotTap(event) {
+    const name = event.currentTarget.dataset.name;
+    const area = findArea(this.data.previewAreaId);
+    const found = area ? area.spots.find((spot) => spot.name === name) : null;
+    if (!found) return;
+    const meta = await this._ensurePreviewMeta();
+    const info = meta[name] || {};
+    const spot = {
+      map_name: name,
+      lat: found.latitude,
+      lng: found.longitude,
+      coords: found.longitude + ',' + found.latitude,
+      distance: 0,
+      category: info.category || 'spot',
+      area: info.area || (area ? area.name : ''),
+      audiences: Array.isArray(info.audiences) ? info.audiences : [],
+      bestTime: info.bestTime || '',
+      duration: info.duration || '',
+    };
+    this.setData({ previewOpen: false, isPreviewMode: true });
+    await this.generateAndShow(spot, { isPreview: true });
+  },
+
+  async _ensurePreviewMeta() {
+    if (this._previewMeta) return this._previewMeta;
+    try {
+      const result = await recommendSpots(DONGAO_ISLAND_CENTER.latitude, DONGAO_ISLAND_CENTER.longitude, []);
+      const meta = {};
+      const spots = result && Array.isArray(result.spots) ? result.spots : [];
+      spots.forEach((spot) => {
+        if (spot && spot.map_name) meta[spot.map_name] = spot;
+      });
+      this._previewMeta = meta;
+    } catch (error) {
+      // 预览元数据只是锦上添花（受众/时段/时长），拿不到就直接生成任务。
+      this._previewMeta = {};
+    }
+    return this._previewMeta;
+  },
+
+  onOpenSetting() {
+    wx.openSetting({
+      success: (result) => {
+        if (result && result.authSetting && result.authSetting['scope.userLocation']) {
+          this.onStartTap();
+        }
+      },
+      fail: () => {
+        wx.showModal({
+          title: '怎么打开定位',
+          content: '点右上角「…」-「设置」，把「位置信息」打开后再回来。',
+          showCancel: false,
+          confirmText: '知道了',
+        });
+      },
+    });
+  },
+
+  // === 生成中的进度 / 卡片动效 / 推荐轮询 ===
   _startGenerationLoading(spot) {
     this._stopGenerationLoading();
     this.setData({
       phase: 'loading',
+      showCard: true,
+      errorMsg: '',
       generatingSpotName: spot && spot.map_name ? spot.map_name : '',
       generationProgress: 18,
       generationStepIndex: 0,
@@ -426,10 +575,9 @@ Page({
     if (this._cardMotionClearTimer) clearTimeout(this._cardMotionClearTimer);
     this.setData({ cardMotion: exitClass });
     this._cardMotionTimer = setTimeout(() => {
-      this.setData({
-        ...nextData,
-        cardMotion: enterClass,
-      });
+      const patch = { cardMotion: enterClass };
+      Object.keys(nextData).forEach((key) => { patch[key] = nextData[key]; });
+      this.setData(patch);
       this._clearCardMotionSoon();
     }, 130);
   },
@@ -441,15 +589,91 @@ Page({
     }, 260);
   },
 
-  devClearDebug() {
+  _startRefreshTimer() {
+    this._stopRefreshTimer();
+    this._refreshTimer = setInterval(() => {
+      const location = this._lastLoc;
+      if (!location || this.data.isPreviewMode) return;
+      recommendSpots(location.latitude, location.longitude, this.data.eliminatedNames)
+        .then((result) => {
+          const spots = result && Array.isArray(result.spots) ? result.spots : [];
+          if (spots.length) this.setData({ recommendList: this.rankSpots(spots) });
+        })
+        .catch(() => {});
+    }, REFRESH_INTERVAL_MS);
+  },
+
+  _stopRefreshTimer() {
+    if (this._refreshTimer) {
+      clearInterval(this._refreshTimer);
+      this._refreshTimer = null;
+    }
+  },
+
+  _cacheModelDebug(debug) {
+    if (!debug) return;
     this.setData({
-      debugSpotIndex: -1,
-      debugSpotName: '',
-      locationModeLabel: '真实定位',
-      eliminatedNames: [],
+      devModelInputText: JSON.stringify(debug.modelInput || {}, null, 2),
+      devModelOutputText: JSON.stringify(debug.modelOutput || {}, null, 2),
     });
-    this.log('手动触发真实GPS定位');
-    this.startFlow();
+  },
+
+  _showDebugText(title, text) {
+    if (!text) {
+      wx.showToast({ title: '先生成一次任务', icon: 'none' });
+      return;
+    }
+    this.setData({ devDebugTitle: title, devDebugText: text, showDebugDetail: true });
+  },
+
+  // === 开发选项（默认只在 config.debugGenerationPanel 打开时出现，不进主 UI）===
+  toggleDevTools() {
+    this.setData({ showDevTools: !this.data.showDevTools });
+  },
+
+  showModelInput() {
+    this._showDebugText('模型原始输入', this.data.devModelInputText);
+  },
+
+  showModelOutput() {
+    this._showDebugText('模型原始输出', this.data.devModelOutputText);
+  },
+
+  closeDebugDetail() {
+    this.setData({ showDebugDetail: false });
+  },
+
+  noop() {},
+
+  log(message) {
+    if (!this.data.devToolsEnabled) return;
+    const time = new Date().toLocaleTimeString();
+    this.setData({ devLog: '[' + time + '] ' + message + String.fromCharCode(10) + (this.data.devLog || '') });
+  },
+
+  onDebugSpotChange(event) {
+    const index = parseInt(event.detail.value, 10);
+    const spot = listAllSpots()[index];
+    if (!spot) return;
+    this._lastLoc = { latitude: spot.latitude, longitude: spot.longitude };
+    this.setData({ debugSpotIndex: index });
+    this.log('模拟定位: ' + spot.name + '（' + spot.areaName + '）');
+    this.loadRecommendAndShow(this._lastLoc);
+  },
+
+  async devInitSpots() {
+    this.log('初始化 spots 集合...');
+    wx.showLoading({ title: '初始化中' });
+    try {
+      const res = await wx.cloud.callFunction({ name: 'initDongaoSpots' });
+      wx.hideLoading();
+      this.log('完成: ' + JSON.stringify(res.result));
+      wx.showToast({ title: '初始化完成', icon: 'success' });
+    } catch (error) {
+      wx.hideLoading();
+      this.log('失败: ' + error.message);
+      wx.showToast({ title: '初始化失败', icon: 'error' });
+    }
   },
 
   async devCreateIndex() {
@@ -460,9 +684,29 @@ Page({
       wx.hideLoading();
       this.log('索引已创建: ' + JSON.stringify(res.result));
       wx.showToast({ title: '索引创建成功', icon: 'success' });
-    } catch (err) {
+    } catch (error) {
       wx.hideLoading();
-      this.log('失败: ' + err.message);
+      this.log('失败: ' + error.message);
+    }
+  },
+
+  async devTestRecommend() {
+    const location = this._lastLoc || DONGAO_ISLAND_CENTER;
+    wx.showLoading({ title: '查询中' });
+    try {
+      const result = await recommendSpots(location.latitude, location.longitude, []);
+      wx.hideLoading();
+      const spots = this.rankSpots(result && Array.isArray(result.spots) ? result.spots : []);
+      const summary = spots.slice(0, 6).map((spot, index) => {
+        const audiences = Array.isArray(spot.audiences) && spot.audiences.length ? spot.audiences.join('/') : '无档案';
+        return '#' + (index + 1) + ' ' + spot.map_name + '(' + spot.recommendScore + '/' + audiences + ')';
+      }).join(', ');
+      this.log('排序结果: ' + summary);
+      this.setData({ recommendList: spots });
+      wx.showToast({ title: '找到 ' + spots.length + ' 个点位', icon: 'none' });
+    } catch (error) {
+      wx.hideLoading();
+      this.log('失败: ' + error.message);
     }
   },
 
@@ -475,77 +719,50 @@ Page({
       const result = res && res.result ? res.result : {};
       const weather = result.weather || {};
       const tide = result.tide || {};
-      const errors = Array.isArray(result.errors) ? result.errors : [];
       this.log(
-        '刷新结果: '
-        + `weather=${weather.ok ? `OK ${weather.hourlyCount || 0}h` : 'FAIL'}, `
-        + `tide=${tide.ok ? `OK ${tide.hourlyCount || 0}h` : 'FAIL'}`
-        + (errors.length ? `, errors=${JSON.stringify(errors)}` : '')
+        '刷新结果: weather=' + (weather.ok ? 'OK' : 'FAIL')
+        + ', tide=' + (tide.ok ? 'OK' : 'FAIL')
       );
-      if (weather.ok) {
-        const now = weather.currentHourForecast || {};
-        const realtime = weather.realtime || {};
-        this.log(
-          `天气源=${weather.provider || '未知'} source=${weather.source || '未知'} `
-          + `location=${weather.location || '未知'} key=${weather.locationKey || '未知'}`
-        );
-        this.log(
-          `天气样本: 实况${realtime.weather || '未知'} ${realtime.temp !== undefined ? `${realtime.temp}°C` : ''}; `
-          + `当前小时${now.time || now.datetime || '未知'} ${now.weather || '未知'} `
-          + `${now.temp !== undefined ? `${now.temp}°C` : ''} `
-          + `降水概率${now.precipitation_probability !== undefined ? `${now.precipitation_probability}%` : '未知'}`
-        );
-      }
-      wx.showToast({ title: result.ok ? '刷新完成' : '刷新有失败项', icon: result.ok ? 'success' : 'none' });
-    } catch (err) {
+      wx.showToast({ title: result.ok ? '刷新完成' : '有失败项', icon: result.ok ? 'success' : 'none' });
+    } catch (error) {
       wx.hideLoading();
-      this.log('刷新失败: ' + (err.message || err.errMsg || '未知错误'));
-      wx.showToast({ title: '刷新失败', icon: 'error' });
+      this.log('刷新失败: ' + (error.message || error.errMsg || '未知错误'));
     }
   },
 
   async devTestGenerate() {
+    const location = this._lastLoc || DONGAO_ISLAND_CENTER;
     this.log('测试生成...');
     wx.showLoading({ title: '生成中' });
     try {
-      const loc = await this.getLocation();
-      const { spots } = await recommendSpots(loc.latitude, loc.longitude);
-      if (!spots || !spots.length) {
+      const result = await recommendSpots(location.latitude, location.longitude, []);
+      const spots = result && Array.isArray(result.spots) ? result.spots : [];
+      if (!spots.length) {
         wx.hideLoading();
-        this.log('失败: 无景点数据');
+        this.log('失败: 无点位');
         return;
       }
-      const result = await generateMission(spots[0].map_name, { preference: this.data.preference || 'general' });
+      const generated = await generateMission(spots[0].map_name, { preference: (this.data.profile || {}).primary || 'general' });
       wx.hideLoading();
-      this._cacheModelDebug(result.debug);
-      this.log(`${spots[0].map_name}: ${result.mission}`);
+      this._cacheModelDebug(generated.debug);
+      this.log(spots[0].map_name + ': ' + generated.mission);
       wx.showToast({ title: '生成完成', icon: 'success' });
-    } catch (err) {
+    } catch (error) {
       wx.hideLoading();
-      this.log('失败: ' + err.message);
-      wx.showToast({ title: '生成失败', icon: 'error' });
+      this.log('失败: ' + error.message);
     }
   },
 
-  _cacheModelDebug(debug) {
-    if (!debug) return;
-    const input = debug.modelInput || {};
-    const output = debug.modelOutput || {};
+  devRetakeProfile() {
+    saveProfile(profileLib.createEmptyProfile());
+    const profile = readProfile();
     this.setData({
-      devModelInputText: JSON.stringify(input, null, 2),
-      devModelOutputText: JSON.stringify(output, null, 2),
+      profile,
+      profileLabels: profileLib.describeProfile(profile),
+      profileKicker: buildProfileKicker(profile),
+      showQuestionnaire: true,
+      phase: 'needProfile',
     });
-  },
-
-  _showDebugText(title, text) {
-    if (!text) {
-      wx.showToast({ title: '先生成一次任务', icon: 'none' });
-      return;
-    }
-    this.setData({
-      devDebugTitle: title,
-      devDebugText: text,
-      showDebugDetail: true,
-    });
+    this.log('已重置画像，重新出问卷');
   },
 });

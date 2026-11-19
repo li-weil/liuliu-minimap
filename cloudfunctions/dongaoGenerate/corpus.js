@@ -13,6 +13,12 @@ const MAX_SPOT_BLOCK_CHARS = 600;
 const MAX_PLAYS = 4;
 const MAX_MENU_CHARS = 240;
 const MAX_FOOD_DISHES = 12;
+// 游客画像（M1）：needs 白名单与体力/时长档位，和 miniprogram/utils/dongao-profile.js 保持一致
+const PROFILE_NEED_KEYS = ['出片', '科普', '省心', '挑战'];
+const PROFILE_ENERGY_LABELS = { 1: '尽量少走', 2: '走走停停', 3: '能爬山走远' };
+const PROFILE_DURATION_LABELS = { 1: '两三小时', 2: '半天', 3: '一整天以上' };
+const MAX_PROFILE_NEEDS = 2;
+const MAX_NEED_CHARS = 6;
 
 function normalizePreference(value) {
   const text = String(value || '').trim().toLowerCase();
@@ -26,6 +32,59 @@ function normalizeRecentMissions(value, limit) {
     .map(function (item) { return String(item || '').trim(); })
     .filter(function (item) { return !!item; })
     .slice(0, max);
+}
+
+// 画像入参清洗：非法值一律静默丢弃（不抛错），保持老调用方可用。
+function normalizeNeeds(value) {
+  if (!Array.isArray(value)) return [];
+  const result = [];
+  for (let i = 0; i < value.length; i += 1) {
+    if (result.length >= MAX_PROFILE_NEEDS) break;
+    const item = value[i];
+    if (typeof item !== 'string') continue;
+    const text = item.trim();
+    if (!text || text.length > MAX_NEED_CHARS) continue;
+    if (PROFILE_NEED_KEYS.indexOf(text) < 0) continue;
+    if (result.indexOf(text) >= 0) continue;
+    result.push(text);
+  }
+  return result;
+}
+
+function normalizeEnergy(value) {
+  if (typeof value === 'number') {
+    return (value === 1 || value === 2 || value === 3) ? value : null;
+  }
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (text === '1' || text === '2' || text === '3') return Number(text);
+  }
+  return null;
+}
+
+function normalizeDuration(value) {
+  if (typeof value === 'number') {
+    return (value === 1 || value === 2 || value === 3) ? value : null;
+  }
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (text === '1' || text === '2' || text === '3') return Number(text);
+  }
+  return null;
+}
+
+// prompt 里的游客画像一行；needs/energy/duration 全缺省时返回空串，调用方据此不追加。
+function buildProfileLine(options) {
+  const opts = options || {};
+  const needs = normalizeNeeds(opts.needs);
+  const energy = normalizeEnergy(opts.energy);
+  const duration = normalizeDuration(opts.duration);
+  const parts = [];
+  if (needs.length) parts.push('偏好 ' + needs.join('、'));
+  if (energy) parts.push('体力' + PROFILE_ENERGY_LABELS[energy]);
+  if (duration) parts.push('在岛时长' + PROFILE_DURATION_LABELS[duration]);
+  if (!parts.length) return '';
+  return '游客画像：' + parts.join('；');
 }
 
 function isSafeUniversal(play) {
@@ -235,6 +294,9 @@ function buildCorpusContext(options) {
   const mapName = String(opts.mapName || (spot && spot.mapName) || '').trim();
   const preference = normalizePreference(opts.preference);
   const recentMissions = normalizeRecentMissions(opts.recentMissions);
+  // energy=1（尽量少走）时额外剔除硬核玩法（复用 isSafeUniversal：audiences 含 hardcore 或文本命中硬核关键词）；
+  // energy 为 2/3/缺省时 excludeHardPlays 为 false，行为与改动前完全一致
+  const excludeHardPlays = normalizeEnergy(opts.energy) === 1;
   const area = findArea(index, mapName);
   const category = getSpotCategory(spot, index, mapName);
   // 没有可用菜名的餐厅点位不切美食推荐：缺菜名时模型必然编菜，退化成景点/店铺任务更安全。
@@ -255,8 +317,14 @@ function buildCorpusContext(options) {
     : collectPlayCandidates(spot, area)
   ).filter(function (play) {
     if (isDuplicateText(play.text, recentMissions)) return false;
-    if (isFood) return !containsHardKeyword(play.text);
-    return matchesPreference(play, preference);
+    if (isFood) {
+      if (containsHardKeyword(play.text)) return false;
+    } else if (!matchesPreference(play, preference)) {
+      return false;
+    }
+    // 体力过滤只作用于景点玩法；餐饮候选是「这家店的特点」，按体力砍掉会整块丢档（与 corpus 原设计一致）。
+    if (!isFood && excludeHardPlays && !isSafeUniversal(play)) return false;
+    return true;
   });
   if (candidates.length) {
     const playLines = candidates.slice(0, MAX_PLAYS).map(function (play) { return '- ' + play.text; });
@@ -315,6 +383,8 @@ function buildPromptV2(options) {
     '语气温暖、活泼，像一位体贴的朋友。',
   ].join('\n');
 
+  // 游客画像放在【生成要求】之前：模型先理解游客，再按输出协议收口。
+  const profileLine = String(opts.profileLine || '').trim();
   const userPrompt = [
     '为东澳岛景点「' + mapName + '」生成一条漫步任务、一条贴心提示、一条安全提醒。',
     '',
@@ -335,6 +405,7 @@ function buildPromptV2(options) {
     opts.visitorRules || '注意人身安全，遵守景区规定',
     recentBlock,
     '',
+    profileLine,
     '【生成要求】',
     '1. mission：一条具体可执行的观察任务，14-28字（含标点最多 34 字）。必须是看、听、摸、闻、找、坐、拍这类具体动作，不能空泛；结合当前时段与天气；',
     '2. tips：一条贴心提示，12-24字（含标点最多 30 字）。优先使用点位资料里的时段、时长、花费、预订信息；资料没有就不写；',
@@ -363,6 +434,7 @@ function buildPromptFoodV2(options) {
     '语气温暖、具体，像本地朋友带你点菜。',
   ].join('\n');
 
+  const profileLine = String(opts.profileLine || '').trim();
   const userPrompt = [
     '在「' + mapName + '」给用户推荐怎么吃，返回一条美食推荐、一条点单提示、一条饮食提醒。',
     '',
@@ -373,6 +445,7 @@ function buildPromptFoodV2(options) {
     '天气：' + (opts.weatherSummary || '天气数据暂无'),
     recentBlock,
     '',
+    profileLine,
     '【生成要求】',
     '1. mission：2-3 道具体菜（或 1 个套餐）的点单推荐，28-45字（含标点最多 50 字）；菜名必须原样使用【餐厅档案】里给出的菜名，不要改写或漏字；可以带一句为什么（招牌/本地常见/适合这个季节），但不得编造卖点；',
     '2. tips：一条点单或到店提示，12-26字（含标点最多 30 字）；优先用营业时间、人均、位置、适合人数；资料没有就不写；',
@@ -403,6 +476,10 @@ module.exports = {
   AUDIENCES: AUDIENCES,
   normalizePreference: normalizePreference,
   normalizeRecentMissions: normalizeRecentMissions,
+  normalizeNeeds: normalizeNeeds,
+  normalizeEnergy: normalizeEnergy,
+  normalizeDuration: normalizeDuration,
+  buildProfileLine: buildProfileLine,
   buildCorpusContext: buildCorpusContext,
   buildPromptV2: buildPromptV2,
   buildPromptFoodV2: buildPromptFoodV2,

@@ -1,5 +1,8 @@
 {
   "navigationBarTitleText": "东澳岛",
-  "navigationBarBackgroundColor": "#e8f4f0",
-  "backgroundColor": "#f5f2ed"
+  "navigationBarBackgroundColor": "#f4efe6",
+  "backgroundColor": "#f4efe6",
+  "usingComponents": {
+    "questionnaire": "/components/questionnaire/questionnaire"
+  }
 }

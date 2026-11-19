@@ -354,12 +354,18 @@ exports.main = async (event) => {
   // 语料检索（L1 点位档案 → L2 片区 → L3 风格样本）；为空则走原 prompt
   const preference = corpusLib.normalizePreference(event.preference);
   const recentMissions = corpusLib.normalizeRecentMissions(event.recentMissions);
+  // 游客画像入参：白名单/枚举校验，非法值静默丢弃；全缺省时下面的画像行不会追加
+  const needs = corpusLib.normalizeNeeds(event.needs);
+  const energy = corpusLib.normalizeEnergy(event.energy);
+  const duration = corpusLib.normalizeDuration(event.duration);
+  const profileLine = corpusLib.buildProfileLine({ needs, energy, duration });
   const corpusContext = corpusLib.buildCorpusContext({
     mapName,
     spot: spotCorpus,
     index: corpusIndex,
     preference,
     recentMissions,
+    energy,
   });
 
   // 2. Build prompt
@@ -403,6 +409,7 @@ ${visitorRules || '注意人身安全，遵守景区规定'}
         weatherSummary,
         time,
         recentMissions,
+        profileLine,
       })
       : corpusLib.buildPromptV2({
         mapName,
@@ -414,6 +421,7 @@ ${visitorRules || '注意人身安全，遵守景区规定'}
         visitorRules,
         time,
         recentMissions,
+        profileLine,
       });
     systemPrompt = promptV2.systemPrompt;
     userPrompt = promptV2.userPrompt;

@@ -7,6 +7,10 @@ module.exports = {
   brandFontBaseUrl: 'https://cloud1-2gdui7md5af99e5c-1418723303.tcloudbaseapp.com/fonts',
   privacyBypassForDev: true,
   debugGenerationPanel: false,
+  // 东澳岛首访 4 题问卷；关掉后直接按通用画像推荐（画像读取逻辑保留）。
+  dongaoProfileEnabled: true,
+  // 岛外「上岛前预览」入口；审核员与岛外用户唯一能看到内容的路径，默认必须开。
+  dongaoPreviewEnabled: true,
   useCloudWalkStorage: true,
   useCloudMediaStorage: true,
 };
