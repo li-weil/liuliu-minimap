@@ -3,6 +3,7 @@ const { requestUpload } = require('../../services/api');
 const { batchResolveCloudFileIds, isCloudFileId } = require('../../services/asset');
 const { ensurePlayableLocalAudio } = require('../../utils/audio');
 const { formatDate } = require('../../utils/format');
+const cardLib = require('../../utils/dongao-card');
 const {
   createDefaultPrivacyPopup,
   ensurePrivacyAuthorization,
@@ -591,6 +592,7 @@ Page({
         locationName: (this.data.walk && this.data.walk.locationName) || '',
         themeTitle: (this.data.walk && this.data.walk.themeTitle) || '',
         dateLabel: (this.data.walk && this.data.walk.createdAtLabel) || '',
+        ...cardLib.buildIslandCardProps(this.data.walk),
         renderVersion: 0,
       },
     });
@@ -633,6 +635,7 @@ Page({
         locationName: (this.data.walk && this.data.walk.locationName) || '',
         themeTitle: (this.data.walk && this.data.walk.themeTitle) || '',
         dateLabel: (this.data.walk && this.data.walk.createdAtLabel) || '',
+        ...cardLib.buildIslandCardProps(this.data.walk),
         renderVersion: this.missionCardRenderVersion,
       },
     });

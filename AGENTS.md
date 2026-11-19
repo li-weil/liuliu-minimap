@@ -123,6 +123,17 @@
 - 任务打卡应像“一站一站收集线索”，不要做成表单填报。
 - 拍照、录像、录音、文字都是任务素材能力，按钮要稳定、可触达、状态明确。
 - 已开始的单人记录遵循“开始即创建记录、保存即结束记录”的状态型链路，不要改回纯本地临时记录。
+- 东澳岛漫步（`draft.walkMode === 'dongao'`）才有顶部点位任务条：点位名 + 到点位距离 + 打卡进度；同行与其它漫步不显示，别把这条做成全局组件。
+- 到点位距离只在“有轨迹点或定位已开启”时出现；点位坐标读 `walkDraft.spotMeta`，不要用 `draft.latitude/longitude`（定位开始后那是当前位置）。
+- 距离阈值（80m 到点 / 5km 偏远 / 15m 节流）只在 `record.js` 顶部定义一份，wxml 只读 `spotDistanceLabel`。
+- 记录页不跳 `pages/chat`：它是 tabBar 页，`navigateTo` 会失败、`switchTab` 会销毁漫步页；AI 入口只跟浮层组件（M3）一起做。
+
+### 漫步详情页 `miniprogram/pages/walk-detail`
+
+- 打卡卡片复用 `components/checkin-card`，东澳岛漫步由 `utils/dongao-card.buildIslandCardProps(walk)` 注入 `theme='island'`；其它漫步必须保持默认明信片外观。
+- 改 `checkin-card` 的默认分支时先跑 `node scripts/verify_dongao_card.js`：脚本用改前生成的调用轨迹 digest 锁死默认外观，非 island 调用点（`team-detail` 等）不能变样。
+- island 的 40px 海图带只放坐标 / 浪花 / 灯塔三样；header 已经塞满，不要再往里加元素（贝壳已评估后删除）。
+- 卡片生成、保存到相册、分享链路不要改；`cardImagePath` 持久化口径不动。
 
 ### 足迹页 `miniprogram/pages/history`
 

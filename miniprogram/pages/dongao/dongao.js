@@ -348,6 +348,15 @@ Page({
       latitude: card.lat,
       longitude: card.lng,
       generationSource: 'dongao-scenic-spot',
+      // M2：record 页「点位任务条」要按点位算距离；跟踪开始后 draft.latitude/longitude
+      // 会被当前位置覆盖，所以点位坐标必须单独存一份。
+      spotMeta: {
+        name: card.spotName,
+        latitude: card.lat,
+        longitude: card.lng,
+        area: card.area || '',
+        category: card.category || 'spot',
+      },
     });
     wx.navigateTo({ url: '/pages/record/record' });
   },

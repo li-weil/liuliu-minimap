@@ -4,6 +4,7 @@ const { requestUpload } = require('../../services/api');
 const { explainLocationError, getCurrentLocation } = require('../../utils/location');
 const { normalizeRecordedDuration } = require('../../utils/audio');
 const { chooseImage, chooseVideo } = require('../../utils/media');
+const { distanceBetweenMeters } = require('../../utils/dongao-spots');
 const { generateCompanionNote } = require('../../services/companion');
 const { isManualLogoutSuppressed } = require('../../services/user');
 const {
@@ -27,6 +28,10 @@ const MAX_VIDEO_UPLOAD_SIZE_BYTES = 30 * 1024 * 1024;
 const MAX_AUDIO_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024;
 const LARGE_VIDEO_WARNING_SIZE_BYTES = 15 * 1024 * 1024;
 const UPLOAD_RETRY_LIMIT = 1;
+// 东澳岛点位任务条：到点位的距离阈值（record.wxml 的点位条与这里的文案共用同一份口径）。
+const SPOT_ARRIVED_METERS = 80;
+const SPOT_FAR_METERS = 5000;
+const SPOT_DISTANCE_STEP_METERS = 15;
 
 function createEmptyMissionAssets() {
   return {
@@ -159,6 +164,75 @@ function formatDistance(distanceMeters) {
     return `${(meters / 1000).toFixed(2)} km`;
   }
   return `${Math.round(meters)} m`;
+}
+
+function readCoordinate(value) {
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+// 到点位的距离文案：<80m 算「到啦」；>5km 提示离任务太远；1km 以上保留一位小数。
+function formatSpotDistanceLabel(distanceMeters) {
+  if (distanceMeters === null || distanceMeters === undefined || distanceMeters === '') {
+    return '';
+  }
+  const meters = Number(distanceMeters);
+  if (!Number.isFinite(meters) || meters < 0) {
+    return '';
+  }
+  if (meters < SPOT_ARRIVED_METERS) {
+    return '到啦，就在附近';
+  }
+  if (meters > SPOT_FAR_METERS) {
+    return '离这条任务有点远';
+  }
+  if (meters >= 1000) {
+    return `还有 ${(meters / 1000).toFixed(1)}km`;
+  }
+  return `还有 ${Math.round(meters)}m`;
+}
+
+// 当前位置优先取最新轨迹点；没有轨迹点时退回 draft 的当前位置，
+// 且只在定位开启时使用，避免把创建时的点位坐标算成一条假的「到啦」。
+function resolveSpotDistanceMeters(draft, isTracking) {
+  const spotMeta = draft && draft.spotMeta;
+  if (!spotMeta) {
+    return null;
+  }
+  const spotLatitude = readCoordinate(spotMeta.latitude);
+  const spotLongitude = readCoordinate(spotMeta.longitude);
+  if (spotLatitude === null || spotLongitude === null) {
+    return null;
+  }
+  const routePoints = Array.isArray(draft.routePoints) ? draft.routePoints : [];
+  const lastPoint = routePoints.length ? routePoints[routePoints.length - 1] : null;
+  let fromLatitude = lastPoint ? readCoordinate(lastPoint.latitude) : null;
+  let fromLongitude = lastPoint ? readCoordinate(lastPoint.longitude) : null;
+  if (fromLatitude === null || fromLongitude === null) {
+    if (!isTracking) {
+      return null;
+    }
+    fromLatitude = readCoordinate(draft.latitude);
+    fromLongitude = readCoordinate(draft.longitude);
+  }
+  if (fromLatitude === null || fromLongitude === null) {
+    return null;
+  }
+  const distance = distanceBetweenMeters(fromLatitude, fromLongitude, spotLatitude, spotLongitude);
+  return Number.isFinite(distance) ? distance : null;
+}
+
+// 点位条标题：spotMeta 只有东澳岛漫步才有；从云端恢复的漫步退回主题名。
+function resolveSpotBarName(theme, draft) {
+  const spotMeta = draft && draft.spotMeta;
+  const spotName = spotMeta && spotMeta.name ? String(spotMeta.name).trim() : '';
+  if (spotName) {
+    return spotName;
+  }
+  return String((theme && theme.title) || (draft && draft.locationName) || '');
 }
 
 function formatDateTime(timestamp) {
@@ -439,6 +513,9 @@ Page({
     missionCompletedCount: 0,
     missionTotalCount: 0,
     missionProgressPercent: 0,
+    spotBarName: '',
+    spotDistanceMeters: 0,
+    spotDistanceLabel: '',
     saveStatusText: '',
     uploadProgressPercent: 0,
     uploadProgressCurrent: 0,
@@ -630,6 +707,8 @@ Page({
       missionCompletedCount: missionProgress.completedCount,
       missionTotalCount: missionProgress.totalCount,
       missionProgressPercent: missionProgress.percent,
+      spotBarName: resolveSpotBarName(theme, nextDraft),
+      ...this.buildSpotDistancePatch(nextDraft),
     });
   },
 
@@ -640,6 +719,33 @@ Page({
       walkId,
     }), walkId);
     this.refreshState();
+  },
+
+  // 点位距离节流：和上次相比差值 <15m 且文案没变就不下发这两个字段，
+  // 免得 5 秒一次的定位刷新把距离文案反复推给视图层。
+  buildSpotDistancePatch(draft) {
+    const distanceMeters = resolveSpotDistanceMeters(draft, this.data.isTracking);
+    const label = formatSpotDistanceLabel(distanceMeters);
+    const previous = this.lastSpotDistance || null;
+    if (distanceMeters === null) {
+      this.lastSpotDistance = null;
+      return this.data.spotDistanceLabel ? { spotDistanceMeters: 0, spotDistanceLabel: '' } : {};
+    }
+    if (
+      previous
+      && Math.abs(distanceMeters - previous.meters) < SPOT_DISTANCE_STEP_METERS
+      && label === previous.label
+    ) {
+      return {};
+    }
+    this.lastSpotDistance = {
+      meters: distanceMeters,
+      label,
+    };
+    return {
+      spotDistanceMeters: Math.round(distanceMeters),
+      spotDistanceLabel: label,
+    };
   },
 
   getActiveMissionKey() {
@@ -1236,6 +1342,7 @@ Page({
         },
       };
       this.setDraft(draft);
+      // 点位条距离随 setDraft → refreshState 一起更新（refreshState 内做 15m 节流），这里不重复 setData。
       return true;
     } catch (error) {
       this.stopTracking();

@@ -43,6 +43,17 @@
     </view>
   </view>
 
+  <!-- 东澳岛点位任务条：仅东澳岛漫步渲染；距离只在有可信定位（轨迹点 / 定位开启）时出现。 -->
+  <view wx:if="{{draft.walkMode === 'dongao'}}" class="dongao-spot-bar">
+    <view class="dongao-spot-main">
+      <view class="dongao-spot-island">东澳岛</view>
+      <view class="dongao-spot-divider">·</view>
+      <view class="dongao-spot-name">{{spotBarName}}</view>
+    </view>
+    <view wx:if="{{spotDistanceLabel}}" class="dongao-spot-distance">{{spotDistanceLabel}}</view>
+    <view class="dongao-spot-progress">打卡 {{missionCompletedCount}}/{{missionTotalCount}}</view>
+  </view>
+
   <view class="location-status-bar">
     <view class="location-status-copy-cell">
       <view class="location-status-dot {{isTracking ? 'location-status-dot-active' : ''}}"></view>

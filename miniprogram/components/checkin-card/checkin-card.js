@@ -1,4 +1,5 @@
 const { ensureCanvasCompatibleImage } = require('../../utils/media');
+const cardLib = require('../../utils/dongao-card');
 
 const CARD_WIDTH = 327;
 const SIDE_PADDING = 22;
@@ -9,6 +10,16 @@ const BUBBLE_PADDING_X = 16;
 const BUBBLE_PADDING_Y = 14;
 const DIALOG_LINE_HEIGHT = 22;
 const PHOTO_GAP = 12;
+
+// island 主题（东澳岛漫步卡）沿用暖米纸底，只在末段带一点海绿；默认明信片沿用原三色。
+const DEFAULT_ACCENT = '#c96f4a';
+const CARD_THEME_ISLAND = cardLib.CARD_THEME_ISLAND;
+const DEFAULT_PAPER_COLORS = ['#fff6e8', '#f8e8ca', '#f3d9ae'];
+const ISLAND_PAPER_COLORS = ['#fdf7ec', '#f6ecdb', '#e7efe9'];
+// island 在 148 的明信片 header 之下再留一条 40px「海图带」，专放坐标 / 浪花 / 灯塔。
+const ISLAND_HEADER_EXTRA = 40;
+// 统计行单独占高度预算，避免压住正文与 footer。
+const ISLAND_STATS_HEIGHT = 30;
 
 function drawPerforationEdge(ctx, x, y, width, height, radius = 3.2, gap = 6.4) {
   const countX = Math.max(2, Math.floor(width / gap));
@@ -84,6 +95,24 @@ function splitTextToLines(ctx, text, maxWidth) {
     }
   });
   return lines;
+}
+
+// 长文本按纸面可用宽度裁剪，超宽补省略号（island 的坐标/统计/地点文案用）。
+function clipTextToWidth(ctx, text, maxWidth) {
+  const value = String(text || '');
+  if (!value || ctx.measureText(value).width <= maxWidth) {
+    return value;
+  }
+  const chars = [...value];
+  let result = '';
+  for (let index = 0; index < chars.length; index += 1) {
+    const next = result + chars[index];
+    if (ctx.measureText(next + '…').width > maxWidth) {
+      break;
+    }
+    result = next;
+  }
+  return result ? result + '…' : '';
 }
 
 function buildFont(size, family = 'sans-serif', weight = '') {
@@ -215,7 +244,7 @@ Component({
     },
     accentColor: {
       type: String,
-      value: '#c96f4a',
+      value: '',
     },
     placeholderText: {
       type: String,
@@ -228,6 +257,38 @@ Component({
     autoRender: {
       type: Boolean,
       value: false,
+    },
+    theme: {
+      type: String,
+      value: '',
+    },
+    spotName: {
+      type: String,
+      value: '',
+    },
+    duration: {
+      type: Number,
+      value: 0,
+    },
+    distance: {
+      type: Number,
+      value: 0,
+    },
+    checkedCount: {
+      type: Number,
+      value: 0,
+    },
+    missionTotal: {
+      type: Number,
+      value: 0,
+    },
+    period: {
+      type: String,
+      value: '',
+    },
+    coordinateLabel: {
+      type: String,
+      value: '',
     },
   },
 
@@ -273,6 +334,14 @@ Component({
         themeTitle: this.data.themeTitle || '',
         dateLabel: this.data.dateLabel || '',
         accentColor: this.data.accentColor || '',
+        theme: this.data.theme || '',
+        spotName: this.data.spotName || '',
+        duration: this.data.duration || 0,
+        distance: this.data.distance || 0,
+        checkedCount: this.data.checkedCount || 0,
+        missionTotal: this.data.missionTotal || 0,
+        period: this.data.period || '',
+        coordinateLabel: this.data.coordinateLabel || '',
         renderVersion: this.data.renderVersion || 0,
       });
       if (renderKey === this.lastRenderKey && this.data.imageSrc) {
@@ -290,6 +359,33 @@ Component({
           this.setData({ isRendering: false });
         });
       }, 80);
+    },
+
+    isIslandTheme() {
+      return this.data.theme === CARD_THEME_ISLAND;
+    },
+
+    // header 高度的唯一出口：默认 148，island 追加 40px 海图带；cardHeight / 正文起点 / header 几何都用它。
+    resolveHeaderHeight() {
+      return this.isIslandTheme() ? HEADER_HEIGHT + ISLAND_HEADER_EXTRA : HEADER_HEIGHT;
+    },
+
+    // accent 统一出口：调用方显式 accentColor 优先；island 取时段 accent，默认回退 #c96f4a。
+    resolveCardAccent() {
+      const accentColor = this.data.accentColor;
+      if (accentColor) {
+        return accentColor;
+      }
+      return this.isIslandTheme() ? cardLib.resolveIslandAccent(this.data.period).accent : DEFAULT_ACCENT;
+    },
+
+    buildIslandStats() {
+      return cardLib.formatCardStats({
+        durationMs: this.data.duration,
+        distanceMeters: this.data.distance,
+        checkedCount: this.data.checkedCount,
+        missionTotalCount: this.data.missionTotal,
+      });
     },
 
     initCanvas() {
@@ -355,14 +451,15 @@ Component({
 
     drawPaperBackground(width, height) {
       const ctx = this.ctx;
+      const paperColors = this.isIslandTheme() ? ISLAND_PAPER_COLORS : DEFAULT_PAPER_COLORS;
       ctx.save();
       roundRect(ctx, 0, 0, width, height, 24);
       ctx.clip();
 
       const baseGradient = ctx.createLinearGradient(0, 0, width, height);
-      baseGradient.addColorStop(0, '#fff6e8');
-      baseGradient.addColorStop(0.5, '#f8e8ca');
-      baseGradient.addColorStop(1, '#f3d9ae');
+      baseGradient.addColorStop(0, paperColors[0]);
+      baseGradient.addColorStop(0.5, paperColors[1]);
+      baseGradient.addColorStop(1, paperColors[2]);
       ctx.fillStyle = baseGradient;
       ctx.fillRect(0, 0, width, height);
 
@@ -551,7 +648,7 @@ Component({
       ctx.restore();
     },
 
-    drawInkStamp({ x, y, radius = 22, color = 'rgba(195, 87, 58, 0.72)', text = 'CITY WALK' }) {
+    drawInkStamp({ x, y, radius = 22, color = 'rgba(195, 87, 58, 0.72)', text = 'CITY WALK', fontSize = 11 }) {
       const ctx = this.ctx;
       ctx.save();
       ctx.translate(x, y);
@@ -565,7 +662,7 @@ Component({
       ctx.arc(0, 0, radius - 5, 0, Math.PI * 2);
       ctx.stroke();
       ctx.fillStyle = color;
-      ctx.font = 'bold 11px sans-serif';
+      ctx.font = 'bold ' + fontSize + 'px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(text, 0, 1);
@@ -576,10 +673,12 @@ Component({
 
     drawHeader(width, accentColor) {
       const ctx = this.ctx;
+      const isIsland = this.isIslandTheme();
+      const headerHeight = this.resolveHeaderHeight();
       ctx.save();
 
-      roundRect(ctx, 18, 18, width - 36, HEADER_HEIGHT - 20, 20);
-      const headerGradient = ctx.createLinearGradient(18, 18, width - 18, HEADER_HEIGHT);
+      roundRect(ctx, 18, 18, width - 36, headerHeight - 20, 20);
+      const headerGradient = ctx.createLinearGradient(18, 18, width - 18, headerHeight);
       headerGradient.addColorStop(0, 'rgba(255,255,255,0.72)');
       headerGradient.addColorStop(1, 'rgba(255,241,214,0.46)');
       ctx.fillStyle = headerGradient;
@@ -610,13 +709,25 @@ Component({
       this.drawRoutingMarks(width);
       this.drawPaw(108, 108, 0.7, 'rgba(207, 131, 91, 0.24)');
       this.drawPaw(132, 102, 0.55, 'rgba(207, 131, 91, 0.18)');
-      this.drawSparkle(width - 26, 34, 5, 'rgba(201, 111, 74, 0.48)');
+      if (!isIsland) {
+        this.drawSparkle(width - 26, 34, 5, 'rgba(201, 111, 74, 0.48)');
+      }
       this.drawSparkle(width - 36, 100, 4, 'rgba(141, 106, 73, 0.32)');
       this.drawTape(108, 24, 38, 12, -0.12, 'rgba(255, 243, 201, 0.72)');
       this.drawTape(width - 48, 22, 42, 12, 0.1, 'rgba(255, 238, 207, 0.68)');
-      this.drawMailBadge({ x: width - 66, y: 84, text: 'LINE 66', color: '#4f80bd', rotation: -0.95, width: 76, height: 28 });
-      this.drawMailBadge({ x: width - 122, y: 54, text: 'AIR', color: '#7f69ae', rotation: -0.28, width: 48, height: 24 });
-      this.drawInkStamp({ x: 116, y: 40, radius: 21, text: 'POST' });
+      this.drawMailBadge({ x: width - 66, y: 84, text: isIsland ? '东澳' : 'LINE 66', color: isIsland ? accentColor : '#4f80bd', rotation: -0.95, width: 76, height: 28 });
+      this.drawMailBadge({ x: width - 122, y: 54, text: isIsland ? 'ISLAND' : 'AIR', color: isIsland ? accentColor : '#7f69ae', rotation: -0.28, width: 48, height: 24 });
+      this.drawInkStamp({ x: 116, y: 40, radius: 21, text: isIsland ? 'DONGAO' : 'POST', fontSize: isIsland ? 7 : 11 });
+
+      if (isIsland) {
+        // 40px 海图带（y = headerHeight-40 .. headerHeight）里只放三样，互不重叠：
+        // 左：坐标标记；中：短浪花；右：灯塔。贝壳不放进挤满的 header，直接省略。
+        if (String(this.data.coordinateLabel || '').trim()) {
+          this.drawIslandCoordinate(22, headerHeight - 14, accentColor);
+        }
+        this.drawIslandShortWave(accentColor, headerHeight);
+        this.drawIslandLighthouse(width - 42, headerHeight - 6, 32, accentColor);
+      }
 
       ctx.restore();
     },
@@ -884,6 +995,7 @@ Component({
 
     drawFooter(width, dateText) {
       const ctx = this.ctx;
+      const isIsland = this.isIslandTheme();
       const footerY = this.cardHeight - 34;
 
       ctx.save();
@@ -903,17 +1015,150 @@ Component({
       ctx.stroke();
       ctx.fillStyle = '#7e6144';
       ctx.font = 'bold 9px monospace';
-      ctx.fillText('BY AIR', width - 105, footerY + 5);
+      ctx.fillText(isIsland ? '东澳岛' : 'BY AIR', width - 105, footerY + 5);
 
       ctx.fillStyle = 'rgba(99, 75, 54, 0.78)';
       ctx.font = '11px "ZCOOL XiaoWei", serif';
-      ctx.fillText(this.data.locationName || '城市街角', SIDE_PADDING + 114, footerY + 3);
+      const locationText = isIsland
+        ? clipTextToWidth(ctx, this.data.locationName || this.data.spotName || '东澳岛', width - 118 - SIDE_PADDING - 114 - 6)
+        : (this.data.locationName || '城市街角');
+      ctx.fillText(locationText, SIDE_PADDING + 114, footerY + 3);
       ctx.font = '11px "ZCOOL KuaiLe", sans-serif';
-      fillTextWithSpacing(ctx, '66 陪伴记录卡', SIDE_PADDING, footerY + 23, 0.7);
+      fillTextWithSpacing(ctx, isIsland ? '遛遛东澳 · 漫步记录' : '66 陪伴记录卡', SIDE_PADDING, footerY + 23, 0.7);
       this.drawFishbone(width - 112, footerY + 10, 'rgba(193, 136, 84, 0.55)');
       this.drawSparkle(width - 144, footerY + 2, 3.6, 'rgba(201, 111, 74, 0.32)');
       this.drawMailBadge({ x: width - 74, y: footerY + 8, text: 'SORT', color: '#4d78b0', rotation: -0.14, width: 42, height: 18 });
 
+      ctx.restore();
+    },
+
+    // —— island 主题矢量元素（全部 canvas 绘制，不引入图片素材）——
+
+    // 卡片底部 2 条弧形浪花：低透明度 accent 描边，压在 footer 之下，不遮挡文字。
+    drawIslandWaveLines(width, height, accentColor) {
+      const ctx = this.ctx;
+      ctx.save();
+      roundRect(ctx, 0, 0, width, height, 24);
+      ctx.clip();
+      ctx.strokeStyle = accentColor;
+      ctx.globalAlpha = 0.3;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(26, height - 9);
+      ctx.quadraticCurveTo(width * 0.28, height - 17, width * 0.5, height - 9);
+      ctx.quadraticCurveTo(width * 0.72, height - 1, width - 26, height - 9);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(34, height - 4);
+      ctx.quadraticCurveTo(width * 0.3, height - 11, width * 0.52, height - 4);
+      ctx.quadraticCurveTo(width * 0.74, height + 3, width - 34, height - 4);
+      ctx.stroke();
+      ctx.restore();
+    },
+
+    // 海图带中段的 1 条短浪花，落在 x 150..240，中线 headerHeight-20。
+    drawIslandShortWave(accentColor, headerHeight) {
+      const ctx = this.ctx;
+      const y = headerHeight - 20;
+      ctx.save();
+      ctx.strokeStyle = accentColor;
+      ctx.globalAlpha = 0.4;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(150, y);
+      ctx.quadraticCurveTo(165, y - 5, 180, y);
+      ctx.quadraticCurveTo(195, y + 5, 210, y);
+      ctx.quadraticCurveTo(225, y - 5, 240, y);
+      ctx.stroke();
+      ctx.restore();
+    },
+
+    // 灯塔：海图带右端的海岛地标，塔身梯形 + 塔顶横条 + 灯室 + 一道朝右上的光束。
+    drawIslandLighthouse(centerX, baseY, height, accentColor) {
+      const ctx = this.ctx;
+      const towerHeight = clamp(height, 30, 34);
+      const topY = baseY - towerHeight;
+      const baseHalf = 6;
+      const topHalf = 3;
+      const lampY = topY + 5;
+      ctx.save();
+      // 光束只朝右上，收在海图带内，不压地址块。
+      ctx.fillStyle = accentColor;
+      ctx.globalAlpha = 0.14;
+      ctx.beginPath();
+      ctx.moveTo(centerX + 1, lampY);
+      ctx.lineTo(centerX + 18, topY - 2);
+      ctx.lineTo(centerX + 18, lampY + 8);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.globalAlpha = 0.62;
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 1.1;
+      // 塔身梯形
+      ctx.beginPath();
+      ctx.moveTo(centerX - baseHalf, baseY);
+      ctx.lineTo(centerX - topHalf, topY + 7);
+      ctx.lineTo(centerX + topHalf, topY + 7);
+      ctx.lineTo(centerX + baseHalf, baseY);
+      ctx.closePath();
+      ctx.stroke();
+      // 塔顶横条
+      ctx.beginPath();
+      ctx.moveTo(centerX - topHalf - 2, topY + 7);
+      ctx.lineTo(centerX + topHalf + 2, topY + 7);
+      ctx.stroke();
+      // 灯室
+      ctx.beginPath();
+      ctx.moveTo(centerX - topHalf - 1, topY);
+      ctx.lineTo(centerX + topHalf + 1, topY);
+      ctx.lineTo(centerX + topHalf, topY + 7);
+      ctx.lineTo(centerX - topHalf, topY + 7);
+      ctx.closePath();
+      ctx.stroke();
+      // 塔基
+      ctx.beginPath();
+      ctx.moveTo(centerX - baseHalf - 1, baseY);
+      ctx.lineTo(centerX + baseHalf + 1, baseY);
+      ctx.stroke();
+      ctx.restore();
+    },
+
+    // 坐标标记：header 左上角的经纬度小字；没传 coordinateLabel 时整块省略。
+    drawIslandCoordinate(x, y, accentColor) {
+      const label = String(this.data.coordinateLabel || '').trim();
+      if (!label) {
+        return;
+      }
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.fillStyle = accentColor;
+      ctx.globalAlpha = 0.78;
+      ctx.beginPath();
+      ctx.arc(x - 8, y - 3, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = '9px monospace';
+      ctx.textAlign = 'start';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(clipTextToWidth(ctx, label, 200), x, y);
+      ctx.restore();
+    },
+
+    // 统计行：正文与 footer 之间，靠 ISLAND_STATS_HEIGHT 的额外高度单独占一行。
+    drawIslandStats(width, items, accentColor) {
+      const ctx = this.ctx;
+      const text = (Array.isArray(items) ? items : []).join('  ·  ');
+      if (!text) {
+        return;
+      }
+      const footerY = this.cardHeight - 34;
+      ctx.save();
+      ctx.fillStyle = accentColor;
+      ctx.globalAlpha = 0.9;
+      ctx.font = '10px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(clipTextToWidth(ctx, text, width - SIDE_PADDING * 2), width / 2, footerY - 22);
       ctx.restore();
     },
 
@@ -983,7 +1228,11 @@ Component({
       const entryGap = entryLayouts.length > 1 ? 30 : 0;
       const totalBodyHeight = entryLayouts.reduce((total, entry) => total + entry.blockHeight, 0)
         + Math.max(0, entryLayouts.length - 1) * entryGap;
-      this.cardHeight = HEADER_HEIGHT + 18 + totalBodyHeight + 62;
+      const isIsland = this.isIslandTheme();
+      const headerHeight = this.resolveHeaderHeight();
+      const islandStats = isIsland ? this.buildIslandStats() : null;
+      const hasIslandStats = !!(islandStats && islandStats.hasStats);
+      this.cardHeight = headerHeight + 18 + totalBodyHeight + 62 + (hasIslandStats ? ISLAND_STATS_HEIGHT : 0);
 
       const dpr = this.dpr || 2;
       this.canvasNode.width = width * dpr;
@@ -991,10 +1240,13 @@ Component({
       this.ctx.scale(dpr, dpr);
       this.ctx.clearRect(0, 0, width, this.cardHeight);
 
-      const accentColor = this.data.accentColor || '#c96f4a';
+      const accentColor = this.resolveCardAccent();
       this.drawPaperBackground(width, this.cardHeight);
+      if (isIsland) {
+        this.drawIslandWaveLines(width, this.cardHeight, accentColor);
+      }
       this.drawHeader(width, accentColor);
-      let nextTop = HEADER_HEIGHT + 24;
+      let nextTop = headerHeight + 24;
       entryLayouts.forEach((entry, index) => {
         nextTop = this.drawDialogueSection(width, nextTop, entry.userLayout, entry.companionLayout, {
           userLabel: entry.userLabel,
@@ -1017,6 +1269,10 @@ Component({
           nextTop += entryGap;
         }
       });
+
+      if (hasIslandStats) {
+        this.drawIslandStats(width, islandStats.items, accentColor);
+      }
 
       this.drawFooter(width, formatCardDate(this.data.dateLabel));
 
