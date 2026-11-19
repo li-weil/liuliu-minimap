@@ -2,10 +2,12 @@
   <view class="chat-hero">
     <view class="chat-badge">问问遛遛</view>
     <view class="chat-title">岛上有一只爱带路的小猫</view>
-    <view class="chat-subtitle">路线、吃饭、船班、日落，等你上岛后再慢慢聊。</view>
+    <view class="chat-subtitle">{{chatEnabled ? '路线、吃饭、船班、日落，直接在下面问它。' : '路线、吃饭、船班、日落，等上岛后再慢慢聊。'}}</view>
   </view>
 
-  <view class="chat-card">
+  <chat-panel wx:if="{{chatEnabled}}" entry="tab" visible="{{true}}" disabled="{{false}}" />
+
+  <view wx:else class="chat-card">
     <view class="chat-status">
       <view class="chat-status-dot"></view>
       <view class="chat-status-text">遛遛还在岛上认路</view>

@@ -11,6 +11,8 @@ module.exports = {
   dongaoProfileEnabled: true,
   // 岛外「上岛前预览」入口；审核员与岛外用户唯一能看到内容的路径，默认必须开。
   dongaoPreviewEnabled: true,
+  // 东澳岛 AI 对话「遛遛」；置 0/false 时隐藏所有入口，pages/chat 保持兜底页形态。
+  dongaoChatEnabled: true,
   useCloudWalkStorage: true,
   useCloudMediaStorage: true,
 };

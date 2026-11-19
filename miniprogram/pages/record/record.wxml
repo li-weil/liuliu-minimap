@@ -135,6 +135,21 @@
       {{isSaving ? '正在保存' : '完成本次漫步并保存'}}
     </button>
   </view>
+
+  <!-- M3「问问遛遛」入口：右侧固定浮标 + mission 浮层；开关关闭时 chatEntryEnabled 为 false，整块不渲染。 -->
+  <view wx:if="{{chatEntryEnabled}}" class="record-chat-entry">
+    <view class="record-chat-fab" bindtap="handleChatOpen" hover-class="record-chat-fab-hover" hover-stay-time="80">
+      <text class="record-chat-fab-glyph">问</text>
+    </view>
+    <chat-panel
+      visible="{{chatPanelVisible}}"
+      entry="mission"
+      spotName="{{spotBarName}}"
+      mission="{{chatMissionText}}"
+      bind:close="handleChatPanelClose"
+      bind:sendcomplete="handleChatPanelSendComplete"
+    />
+  </view>
 </view>
 
 <view wx:else class="page-shell empty-copy">还没有属于今天的漫步主题，先去探索页挑一段想走的城市情绪吧</view>

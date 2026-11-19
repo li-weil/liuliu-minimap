@@ -93,7 +93,9 @@ if (!envReady) {
 
 // ---------- 1. 语料存储 ----------
 const localCorpus = fs.readdirSync(CORPUS_DIR).filter(function (name) { return /\.json$/.test(name); }).sort();
-check('本地语料文件数 = 26', localCorpus.length === 26, 'actual=' + localCorpus.length);
+// M3 起多一个 L0 岛级档案 _island.json（26 个点位/索引文件 + 1）
+check('本地语料文件数 = 27', localCorpus.length === 27, 'actual=' + localCorpus.length);
+check('L0 岛级档案 _island.json 存在', localCorpus.indexOf('_island.json') >= 0);
 try {
   const cloud = listStorage('dongao-corpus/');
   const cloudNames = cloud.files.map(function (key) { return key.replace('dongao-corpus/', ''); });
@@ -180,6 +182,41 @@ if (MODEL_AUDIT) {
   }
 } else {
   console.log('SKIP  生成检查（--no-generate）');
+}
+
+// ---------- 5. dongaoChat（M3 对话 Agent） ----------
+try {
+  const listed = runCbx(['fn', 'list']);
+  check('dongaoChat 已部署', /dongaoChat/.test(listed));
+} catch (e) {
+  check('dongaoChat 已部署', false, String(e.message || e).slice(0, 160));
+}
+
+if (MODEL_AUDIT) {
+  // 无 OPENID 的 CLI 调用会跳过限流；这里只验"链路通、有事实、不编船班"。
+  const CHAT_CASES = [
+    { name: '对话·交通', payload: { messages: [{ role: 'user', content: '岛上怎么坐观光车' }], context: { entry: 'tab' } }, expectSources: true },
+    { name: '对话·船班诚实拒答', payload: { messages: [{ role: 'user', content: '明天几点有船上岛' }], context: { entry: 'tab' } }, ferry: true },
+  ];
+  CHAT_CASES.forEach(function (item) {
+    try {
+      const out = runCbx(['fn', 'invoke', 'dongaoChat', '-d', JSON.stringify(item.payload), '--json']);
+      const parsed = parseJsonLoose(out);
+      const data = parsed.data || {};
+      const reply = JSON.parse(data.RetMsg || '{}');
+      const problems = [];
+      if (!reply.reply) problems.push('reply empty');
+      if (reply.fallback && !reply.reply) problems.push('fallback without reply');
+      if (item.expectSources && !(reply.sources && reply.sources.length)) problems.push('sources empty');
+      // 船班题：允许拒答，但不允许出现具体时刻 / 票价
+      if (item.ferry && /\d{1,2}[:：]\d{2}|\d+\s*元|票价\s*\d/.test(String(reply.reply || ''))) problems.push('编造船班/票价');
+      check(item.name, problems.length === 0, problems.length ? problems.join('; ') : String(reply.reply || '').slice(0, 60) + ' | ' + (reply.provider || '') + ' source=' + (reply.sources || []).join(','));
+    } catch (e) {
+      check(item.name, false, String(e.message || e).slice(0, 160));
+    }
+  });
+} else {
+  console.log('SKIP  对话检查（--no-generate）');
 }
 
 // ---------- 汇总 ----------

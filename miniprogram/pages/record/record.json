@@ -3,6 +3,7 @@
   "enableShareAppMessage": true,
   "usingComponents": {
     "mission-list": "/components/mission-list/mission-list",
-    "privacy-consent": "/components/privacy-consent/privacy-consent"
+    "privacy-consent": "/components/privacy-consent/privacy-consent",
+    "chat-panel": "/components/chat-panel/chat-panel"
   }
 }

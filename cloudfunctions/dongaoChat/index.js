@@ -1,0 +1,381 @@
+'use strict';
+
+// 东澳岛 AI 对话云函数「遛遛」：知识库检索（L0/L1/L2 + 环境 + 守则）+ 模型对话 + 兜底 + 限流 + 内容安全。
+// 口径：.tmp/m3-contract.md §1 / §1.6。任何分支都返回 { reply, confidence, signal, sources, fallback, provider, model }，
+// 绝不把错误码抛给用户：模型失败 / 超时 / 无能力时直接用 kb.buildFallbackReply 答。
+
+const cloud = require('wx-server-sdk');
+const fileConfig = require('./config');
+const kb = require('./kb');
+const llm = require('./llm');
+
+cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV, timeout: 60000 });
+const db = cloud.database();
+
+const CLOUD_FILE_ROOT = 'cloud://cloud1-2gdui7md5af99e5c.636c-cloud1-2gdui7md5af99e5c-1418723303/';
+const CACHE_TTL_MS = 5 * 60 * 1000;
+const DAILY_LIMIT = 60;
+const MAX_REQUEST_MESSAGES = 8;
+const MAX_MESSAGE_CHARS = 2000;
+const MAX_SEC_CHECK_CHARS = 2000;
+const MAX_L1_SPOT_LOADS = 4;
+
+const REQUEST_TIMEOUT_MS = (function () {
+  const value = Number(process.env.DONGAO_CHAT_TIMEOUT_MS || fileConfig.timeoutMs || 12000);
+  return Number.isFinite(value) && value > 0 ? value : 12000;
+})();
+
+const GUIDANCE_REPLY = '想问我点什么？比如几点有船、岛上怎么走、哪里好看好拍…';
+const SAFE_REPLY = '这个我不太方便聊，我们聊东澳岛怎么玩吧。';
+const RATE_LIMIT_REPLY = '今天的聊天次数用完啦，明天再来找我；也可以先去看看推荐点位。';
+
+const corpusIndexCache = { data: null, ts: 0 };
+const islandCache = { data: null, ts: 0 };
+const spotCorpusCache = Object.create(null);
+
+function isCacheFresh(entry) {
+  return !!entry && (Date.now() - entry.ts) < CACHE_TTL_MS;
+}
+
+async function loadFile(fileID) {
+  try {
+    const res = await cloud.downloadFile({ fileID: fileID });
+    const text = res.fileContent.toString('utf-8');
+    if (/\.json$/i.test(fileID)) return JSON.parse(text);
+    return text;
+  } catch (error) {
+    console.warn('[dongaoChat] load failed: ' + fileID, error && error.message);
+    return null;
+  }
+}
+
+async function loadCorpusIndex() {
+  if (isCacheFresh(corpusIndexCache)) return corpusIndexCache.data;
+  const data = await loadFile(CLOUD_FILE_ROOT + 'dongao-corpus/_index.json');
+  if (!data || typeof data !== 'object') return null;
+  corpusIndexCache.data = data;
+  corpusIndexCache.ts = Date.now();
+  return data;
+}
+
+async function loadIslandCorpus() {
+  if (isCacheFresh(islandCache)) return islandCache.data;
+  const data = await loadFile(CLOUD_FILE_ROOT + 'dongao-corpus/_island.json');
+  if (!data || typeof data !== 'object') return null;
+  islandCache.data = data;
+  islandCache.ts = Date.now();
+  return data;
+}
+
+async function loadSpotCorpus(name) {
+  if (!name) return null;
+  const cached = spotCorpusCache[name];
+  if (isCacheFresh(cached)) return cached.data;
+  const data = await loadFile(CLOUD_FILE_ROOT + 'dongao-corpus/' + name + '.json');
+  if (!data || typeof data !== 'object') return null;
+  spotCorpusCache[name] = { data: data, ts: Date.now() };
+  return data;
+}
+
+async function loadCorpus(question, contextSpotName) {
+  const index = await loadCorpusIndex();
+  const entities = kb.extractEntities(question, index);
+  const requestedNames = [];
+  if (contextSpotName) requestedNames.push(contextSpotName);
+  entities.spots.forEach(function (name) {
+    if (requestedNames.indexOf(name) < 0) requestedNames.push(name);
+  });
+  const namesToLoad = requestedNames.slice(0, MAX_L1_SPOT_LOADS);
+  const loaded = await Promise.all([
+    loadIslandCorpus(),
+    loadFile(CLOUD_FILE_ROOT + 'dongao-data/weather.json'),
+    loadFile(CLOUD_FILE_ROOT + 'dongao-data/tide.json'),
+    loadFile(CLOUD_FILE_ROOT + 'dongao-data/guide.md'),
+  ].concat(namesToLoad.map(function (name) { return loadSpotCorpus(name); })));
+
+  const spotProfiles = {};
+  for (let i = 0; i < namesToLoad.length; i += 1) {
+    const profile = loaded[4 + i];
+    if (profile && typeof profile === 'object') spotProfiles[namesToLoad[i]] = profile;
+  }
+  return {
+    index: index,
+    island: loaded[0] || null,
+    weather: loaded[1] || null,
+    tide: loaded[2] || null,
+    guideText: typeof loaded[3] === 'string' ? loaded[3] : '',
+    spotProfiles: spotProfiles,
+  };
+}
+
+// === 限流：users 集合按天计数（_id = openid，与 syncUser 一致），日期用中国时区 ===
+
+function pad2(value) {
+  return String(value).padStart(2, '0');
+}
+
+function getChinaDateString() {
+  const now = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  return now.getUTCFullYear() + '-' + pad2(now.getUTCMonth() + 1) + '-' + pad2(now.getUTCDate());
+}
+
+async function consumeDailyQuota(openid) {
+  const collection = db.collection('users');
+  const today = getChinaDateString();
+  let doc = null;
+  try {
+    const res = await collection.doc(openid).get();
+    doc = res && res.data ? res.data : null;
+  } catch (error) {
+    doc = null;
+  }
+  const stored = doc && doc.dongaoChat && typeof doc.dongaoChat === 'object' ? doc.dongaoChat : null;
+  const sameDay = !!stored && stored.date === today;
+  const count = sameDay && Number.isFinite(Number(stored.count))
+    ? Math.max(0, Math.floor(Number(stored.count)))
+    : 0;
+  if (count >= DAILY_LIMIT) {
+    return { allowed: false, used: count + 1, limit: DAILY_LIMIT };
+  }
+  const used = count + 1;
+  const next = { date: today, count: used };
+  try {
+    if (doc) {
+      await collection.doc(openid).update({ data: { dongaoChat: next } });
+    } else {
+      await collection.doc(openid).set({ data: { openid: openid, dongaoChat: next } });
+    }
+  } catch (error) {
+    // 写库失败不阻断回答（合同 §1.3）
+    console.warn('[dongaoChat] quota write failed:', error && error.message);
+  }
+  return { allowed: true, used: used, limit: DAILY_LIMIT };
+}
+
+// === 内容安全（口径同 syncUser：接口缺失 / scope 不支持时跳过，不因安全接口不可用打死对话） ===
+
+function isContentSecurityRejected(error) {
+  const message = String((error && error.message) || (error && error.errMsg) || '').toLowerCase();
+  return (
+    message.indexOf('risky') > -1 ||
+    message.indexOf('content violate') > -1 ||
+    message.indexOf('content security') > -1 ||
+    message.indexOf('msgseccheck') > -1 ||
+    message.indexOf('errcode: 87014') > -1 ||
+    message.indexOf('errcode:87014') > -1
+  );
+}
+
+function shouldSkipCloudSecurity(error) {
+  const message = String((error && error.message) || (error && error.errMsg) || '').toLowerCase();
+  return (
+    message.indexOf('msgseccheck is not a function') > -1 ||
+    message.indexOf('openapi') > -1 ||
+    message.indexOf('api unsupported') > -1 ||
+    message.indexOf('invalid scope') > -1 ||
+    message.indexOf('not available') > -1
+  );
+}
+
+async function isContentSafe(content) {
+  const text = String(content || '').trim();
+  if (!text) return true;
+  if (!(cloud.openapi && cloud.openapi.security && typeof cloud.openapi.security.msgSecCheck === 'function')) {
+    return true;
+  }
+  try {
+    await cloud.openapi.security.msgSecCheck({ content: text.slice(0, MAX_SEC_CHECK_CHARS) });
+    return true;
+  } catch (error) {
+    // 先判"接口不可用"：接口不存在 / scope 不支持时跳过，不能把对话打死（合同 §1.4）。
+    // 注意 "msgSecCheck is not a function" 里也含 msgseccheck 字样，必须先于风险判定。
+    if (shouldSkipCloudSecurity(error)) {
+      console.warn('[dongaoChat] msgSecCheck unavailable, skipped:', error && error.message);
+      return true;
+    }
+    if (isContentSecurityRejected(error)) return false;
+    // 安全接口未知异常：跳过检查而不是拒绝回答
+    console.warn('[dongaoChat] msgSecCheck skipped:', error && error.message);
+    return true;
+  }
+}
+
+// === 入参清洗 ===
+
+function normalizeInput(event) {
+  const source = event && typeof event === 'object' ? event : {};
+  const messages = [];
+  const rawMessages = Array.isArray(source.messages) ? source.messages : [];
+  rawMessages.forEach(function (item) {
+    if (!item || typeof item !== 'object') return;
+    const role = item.role === 'user' ? 'user' : (item.role === 'assistant' ? 'assistant' : '');
+    if (!role) return;
+    const content = typeof item.content === 'string' ? item.content.trim().slice(0, MAX_MESSAGE_CHARS) : '';
+    if (!content) return;
+    messages.push({ role: role, content: content });
+  });
+  const trimmed = messages.slice(-MAX_REQUEST_MESSAGES);
+  let question = '';
+  for (let i = trimmed.length - 1; i >= 0; i -= 1) {
+    if (trimmed[i].role === 'user') {
+      question = trimmed[i].content;
+      break;
+    }
+  }
+  const rawContext = source.context && typeof source.context === 'object' ? source.context : {};
+  // spotName 会拼进云存储路径，去掉斜杠与 .. 防止读到别的文件（点位名本身不含这两个字符）
+  const rawSpotName = typeof rawContext.spotName === 'string' ? rawContext.spotName : '';
+  const context = {
+    entry: rawContext.entry === 'mission' ? 'mission' : 'tab',
+    spotName: rawSpotName.replace(/[\\/]/g, '').replace(/\.{2,}/g, '').trim().slice(0, 40),
+    mission: typeof rawContext.mission === 'string' ? rawContext.mission.trim().slice(0, 200) : '',
+    profile: kb.normalizeProfile(rawContext.profile),
+    now: Number.isFinite(rawContext.now) ? rawContext.now : 0,
+  };
+  return { messages: trimmed, question: question, context: context };
+}
+
+// === 出参统一收口：任何分支都带齐必填字段 ===
+
+function buildResult(reply, extras) {
+  const extra = extras || {};
+  const signal = extra.signal && extra.signal.need ? { need: extra.signal.need, delta: 1 } : null;
+  const result = {
+    reply: String(reply === undefined || reply === null ? '' : reply).slice(0, kb.MAX_REPLY_CHARS),
+    confidence: ['high', 'medium', 'low'].indexOf(extra.confidence) > -1 ? extra.confidence : 'low',
+    signal: signal,
+    sources: Array.isArray(extra.sources) ? extra.sources.slice(0, 4) : [],
+    fallback: !!extra.fallback,
+    provider: typeof extra.provider === 'string' ? extra.provider : '',
+    model: typeof extra.model === 'string' ? extra.model : '',
+    limit: DAILY_LIMIT,
+  };
+  if (extra.rateLimited) result.rateLimited = true;
+  if (Number.isFinite(extra.used)) result.used = extra.used;
+  return result;
+}
+
+exports.main = async function main(event) {
+  let used = null;
+  try {
+    const wxContext = cloud.getWXContext() || {};
+    const openid = String(wxContext.OPENID || '').trim();
+    const input = normalizeInput(event);
+
+    // 空消息：给一句引导，不限流、不调模型（合同 §1.2）
+    if (!input.question) {
+      return buildResult(GUIDANCE_REPLY, { confidence: 'low', fallback: false, provider: 'none' });
+    }
+
+    // 限流：无 OPENID（控制台 / CLI 调用）跳过
+    if (openid) {
+      const quota = await consumeDailyQuota(openid);
+      if (!quota.allowed) {
+        return buildResult(RATE_LIMIT_REPLY, {
+          confidence: 'low',
+          fallback: false,
+          provider: 'none',
+          rateLimited: true,
+          used: quota.used,
+        });
+      }
+      used = quota.used;
+    }
+
+    // 用户输入先过内容安全
+    const inputSafe = await isContentSafe(input.question);
+    if (!inputSafe) {
+      return buildResult(SAFE_REPLY, { confidence: 'low', fallback: true, provider: 'none', used: used });
+    }
+
+    // 知识库检索 + 上下文拼装
+    const corpus = await loadCorpus(input.question, input.context.spotName);
+    const context = kb.buildContext({
+      question: input.question,
+      index: corpus.index,
+      island: corpus.island,
+      spotProfiles: corpus.spotProfiles,
+      weather: corpus.weather,
+      tide: corpus.tide,
+      guideText: corpus.guideText,
+      now: Date.now(),
+      spotName: input.context.spotName,
+    });
+    // gap 口径（船班 / 厕所 / 应急专线）回答是"没收录 + 给下一步"，命中 L0 也要降一档，
+    // 否则 UI 会出现"我说不准"配"有据可查"的自相矛盾。
+    const confidence = kb.resolveConfidence(context.hit, context.gaps);
+    const signal = kb.detectSignal(input.question);
+
+    // 模型：云开发 AI 优先，DeepSeek 直连只在 env 显式开启时进顺序（llm.js 内部降级）
+    const history = input.messages.length && input.messages[input.messages.length - 1].role === 'user'
+      ? input.messages.slice(0, -1)
+      : input.messages;
+    const prompt = kb.buildPrompt({
+      question: input.question,
+      context: context,
+      messages: history,
+      profile: input.context.profile,
+      entry: input.context.entry,
+      spotName: input.context.spotName,
+      mission: input.context.mission,
+    });
+    const llmResult = await llm.generate({
+      systemPrompt: prompt.systemPrompt,
+      userPrompt: prompt.userPrompt,
+      timeoutMs: REQUEST_TIMEOUT_MS,
+    });
+    if (llmResult && llmResult.text) {
+      let replyText = String(llmResult.text).trim();
+      // DeepSeek 直连分支保留 JSON 容错；云开发分支按纯文本处理
+      if (llmResult.provider === 'deepseek') {
+        const parsed = kb.parseModelReply(replyText);
+        if (parsed) replyText = parsed.reply;
+      }
+      replyText = kb.sanitizeText(replyText).slice(0, kb.MAX_REPLY_CHARS);
+      if (replyText) {
+        const replySafe = await isContentSafe(replyText);
+        if (replySafe) {
+          return buildResult(replyText, {
+            confidence: confidence,
+            signal: signal,
+            sources: context.sources,
+            fallback: false,
+            provider: llmResult.provider,
+            model: llmResult.model,
+            used: used,
+          });
+        }
+        console.warn('[dongaoChat] model reply rejected by msgSecCheck, fallback');
+      }
+    } else {
+      console.warn('[dongaoChat] llm failed:', llmResult && llmResult.error);
+    }
+
+    // 兜底：知识库直答（绝不给用户错误码）
+    const fallbackReply = kb.buildFallbackReply({
+      question: input.question,
+      index: corpus.index,
+      island: corpus.island,
+      spotProfiles: corpus.spotProfiles,
+      context: context,
+      spotName: input.context.spotName,
+    });
+    return buildResult(fallbackReply, {
+      confidence: confidence,
+      signal: signal,
+      sources: context.sources,
+      fallback: true,
+      provider: 'fallback',
+      used: used,
+    });
+  } catch (error) {
+    console.error('[dongaoChat] unexpected error:', error && error.message);
+    const fallbackReply = kb.buildFallbackReply({});
+    return buildResult(fallbackReply, {
+      confidence: 'low',
+      fallback: true,
+      provider: 'fallback',
+      used: used,
+    });
+  }
+};

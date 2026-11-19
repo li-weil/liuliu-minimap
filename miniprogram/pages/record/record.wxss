@@ -494,3 +494,40 @@
     opacity: 0.86;
   }
 }
+
+/* M3「问问遛遛」浮标（追加在文件末尾，别插进 M2 点位条区间）：
+   save-action-bar 是 sticky，高度 = 上下 padding 18/28rpx + 按钮 96rpx = 142rpx，再叠底部安全区；
+   bottom 从 220rpx 起步（142 + 78 余量）并加 env(safe-area-inset-bottom)，不遮保存按钮。 */
+.record-chat-entry {
+  position: relative;
+  z-index: 30;
+}
+
+.record-chat-fab {
+  position: fixed;
+  right: 24rpx;
+  bottom: calc(220rpx + env(safe-area-inset-bottom));
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 50%;
+  background: #626247;
+  color: #fffdf8;
+  box-shadow: 0 10rpx 24rpx rgba(46, 41, 31, 0.22);
+  transition: transform 160ms ease, opacity 160ms ease;
+}
+
+.record-chat-fab-glyph {
+  color: #fffdf8;
+  font-size: 40rpx;
+  line-height: 1;
+  font-weight: 700;
+}
+
+.record-chat-fab-hover {
+  transform: scale(0.94);
+  opacity: 0.92;
+}

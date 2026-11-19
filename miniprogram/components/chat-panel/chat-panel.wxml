@@ -1,0 +1,67 @@
+<template name="chatPanelBody">
+  <view class="chat-head">
+    <view class="chat-head-main">
+      <view class="chat-head-title">遛遛</view>
+      <view wx:if="{{contextLabel}}" class="chat-head-sub">{{contextLabel}}</view>
+    </view>
+    <view wx:if="{{entry === 'mission'}}" class="chat-close" hover-class="chat-close-active" catchtap="onClose">关闭</view>
+  </view>
+
+  <scroll-view class="chat-messages" scroll-y scroll-with-animation scroll-into-view="{{scrollIntoView}}">
+    <view wx:for="{{messages}}" wx:key="id" id="msg-{{item.id}}" class="chat-msg {{item.role === 'user' ? 'chat-msg-user' : 'chat-msg-bot'}}">
+      <view class="chat-bubble">{{item.content}}</view>
+      <view wx:if="{{index === messages.length - 1 && item.role === 'assistant' && lastReplyLabel}}" class="chat-confidence">{{lastReplyLabel}}</view>
+    </view>
+    <view wx:if="{{sending}}" class="chat-msg chat-msg-bot">
+      <view class="chat-bubble chat-bubble-typing">遛遛正在想…</view>
+    </view>
+  </scroll-view>
+
+  <view wx:if="{{showExamples}}" class="chat-examples">
+    <view class="chat-examples-label">可以这样问</view>
+    <view class="chat-example-list">
+      <view wx:for="{{examples}}" wx:key="*this" class="chat-example" hover-class="chat-example-active" data-question="{{item}}" bindtap="onExampleTap">{{item}}</view>
+    </view>
+  </view>
+
+  <view wx:if="{{errorText}}" class="chat-notice chat-notice-error">{{errorText}}</view>
+  <view wx:if="{{rateLimited}}" class="chat-notice chat-notice-limited">{{rateTip}}</view>
+
+  <view class="chat-input">
+    <textarea
+      class="chat-textarea"
+      auto-height
+      fixed="{{entry === 'mission'}}"
+      maxlength="{{maxInputChars}}"
+      value="{{draft}}"
+      placeholder="{{placeholder}}"
+      placeholder-class="chat-placeholder"
+      confirm-type="send"
+      cursor-spacing="24"
+      show-confirm-bar="{{false}}"
+      bindinput="onInput"
+      bindconfirm="onSend"
+    />
+    <button
+      class="chat-send {{sending ? 'chat-send-sending' : ''}}"
+      hover-class="chat-send-active"
+      loading="{{sending}}"
+      disabled="{{!canSend && !sending}}"
+      bindtap="onSend"
+    >发送</button>
+  </view>
+
+  <view class="chat-foot">回复由 AI 生成，仅供参考</view>
+</template>
+
+<block wx:if="{{!disabled && (entry === 'tab' || visible)}}">
+  <view wx:if="{{entry === 'mission'}}" class="chat-overlay" catchtouchmove="noop">
+    <view class="chat-mask" catchtap="onClose"></view>
+    <view class="chat-panel chat-panel-mission">
+      <template is="chatPanelBody" data="{{...panel}}" />
+    </view>
+  </view>
+  <view wx:else class="chat-panel chat-panel-tab">
+    <template is="chatPanelBody" data="{{...panel}}" />
+  </view>
+</block>

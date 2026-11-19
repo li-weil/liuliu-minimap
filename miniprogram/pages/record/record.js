@@ -14,6 +14,7 @@ const {
   rejectPrivacyAuthorization,
   resolvePrivacyAuthorization,
 } = require('../../utils/privacy');
+const { dongaoChatEnabled } = require('../../utils/config');
 
 let recorderManager = null;
 let routeTimer = null;
@@ -32,6 +33,8 @@ const UPLOAD_RETRY_LIMIT = 1;
 const SPOT_ARRIVED_METERS = 80;
 const SPOT_FAR_METERS = 5000;
 const SPOT_DISTANCE_STEP_METERS = 15;
+// M3「问问遛遛」入口开关：为假时记录页不渲染浮标（唯一口径在 utils/config.js）。
+const CHAT_ENTRY_ENABLED = !!dongaoChatEnabled;
 
 function createEmptyMissionAssets() {
   return {
@@ -233,6 +236,20 @@ function resolveSpotBarName(theme, draft) {
     return spotName;
   }
   return String((theme && theme.title) || (draft && draft.locationName) || '');
+}
+
+// M3「问问遛遛」mission 入口的任务上下文：当前展开的任务优先（它就在用户眼前），
+// 没有展开就给第一条未完成任务；都不是本页 mission（例如 __summary__）或全打完给空串。
+function buildChatMissionText(theme, draft, activeMission) {
+  const missions = Array.isArray(theme && theme.missions)
+    ? theme.missions.filter((mission) => !!mission)
+    : [];
+  const expandedMission = String(activeMission || '').trim();
+  if (expandedMission && missions.indexOf(expandedMission) > -1) {
+    return expandedMission;
+  }
+  const nextMission = missions.find((mission) => !hasMissionCheckIn(draft, mission));
+  return nextMission || '';
 }
 
 function formatDateTime(timestamp) {
@@ -488,7 +505,11 @@ function buildMissionProgress(theme, draft) {
   };
 }
 
-Page({
+// 自检 shim：scripts/verify_dongao_chat_entry.js 需要直接 require 本文件里的 buildChatMissionText；
+// 小程序里 Page 一定存在，等价于 Page({...})；改这行前先跑该脚本。
+const registerPage = typeof Page === 'function' ? Page : () => {};
+
+registerPage({
   data: {
     activeMission: '',
     summaryMissionKey: SUMMARY_MISSION_KEY,
@@ -523,6 +544,10 @@ Page({
     pendingCompanionMissionMap: {},
     privacyPopup: createDefaultPrivacyPopup(),
     isLeavingForHistory: false,
+    chatEntryEnabled: CHAT_ENTRY_ENABLED,
+    chatPanelVisible: false,
+    // 打开浮层时换成 buildChatMissionText 的结果（没有任务就是空串）。
+    chatMissionText: '',
   },
 
   async onLoad(query) {
@@ -1672,5 +1697,28 @@ Page({
     });
   },
 
+  // M3「问问遛遛」：只切浮层可见性，不停止定位、不 switchTab、不改 walkDraft。
+  handleChatOpen() {
+    if (!CHAT_ENTRY_ENABLED) {
+      return;
+    }
+    this.setData({
+      chatPanelVisible: true,
+      chatMissionText: buildChatMissionText(this.data.theme, this.data.draft, this.data.expandedMission),
+    });
+  },
+
+  handleChatPanelClose() {
+    this.setData({ chatPanelVisible: false });
+  },
+
+  // 画像由 chat-panel 经 utils/dongao-chat 自己落库；页面只留事件锚点，不写漫步草稿、不触发上传。
+  handleChatPanelSendComplete() {},
+
   noop() {},
 });
+
+// 仅供 node 自检消费（scripts/verify_dongao_chat_entry.js），页面运行时不读这个导出。
+module.exports = {
+  buildChatMissionText,
+};

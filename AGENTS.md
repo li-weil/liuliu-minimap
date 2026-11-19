@@ -126,7 +126,9 @@
 - 东澳岛漫步（`draft.walkMode === 'dongao'`）才有顶部点位任务条：点位名 + 到点位距离 + 打卡进度；同行与其它漫步不显示，别把这条做成全局组件。
 - 到点位距离只在“有轨迹点或定位已开启”时出现；点位坐标读 `walkDraft.spotMeta`，不要用 `draft.latitude/longitude`（定位开始后那是当前位置）。
 - 距离阈值（80m 到点 / 5km 偏远 / 15m 节流）只在 `record.js` 顶部定义一份，wxml 只读 `spotDistanceLabel`。
-- 记录页不跳 `pages/chat`：它是 tabBar 页，`navigateTo` 会失败、`switchTab` 会销毁漫步页；AI 入口只跟浮层组件（M3）一起做。
+- AI 入口（M3 已落地）是右侧固定浮标「问」→ `components/chat-panel` 的 `entry="mission"` 浮层；只在 `utils/config.js` 的 `dongaoChatEnabled` 为真时渲染，`bottom` 用 `calc(220rpx + env(safe-area-inset-bottom))` 避开底部保存栏。
+- 记录页不跳 `pages/chat`：它是 tabBar 页，`navigateTo` 会失败、`switchTab` 会销毁漫步页；对话必须在页内浮层里打开。
+- AI 对话只带当前任务与点位名，不写 `walkDraft`、不触发上传、不停止定位；发送完成事件只做 UI 与画像写回。
 
 ### 漫步详情页 `miniprogram/pages/walk-detail`
 
@@ -134,6 +136,16 @@
 - 改 `checkin-card` 的默认分支时先跑 `node scripts/verify_dongao_card.js`：脚本用改前生成的调用轨迹 digest 锁死默认外观，非 island 调用点（`team-detail` 等）不能变样。
 - island 的 40px 海图带只放坐标 / 浪花 / 灯塔三样；header 已经塞满，不要再往里加元素（贝壳已评估后删除）。
 - 卡片生成、保存到相册、分享链路不要改；`cardImagePath` 持久化口径不动。
+
+### 问问遛遛 `miniprogram/pages/chat` 与 `components/chat-panel`
+
+- 双入口共用同一个面板组件：`entry="tab"` 是内联卡片（无遮罩、无关闭），`entry="mission"` 是固定遮罩 + 76vh 底部面板；消息区 / 输入区只有一份 `<template>`，不要写两套。
+- 网络只走 `services/chat.js` → `services/api.js` 的 `dongaoChat`（仅云开发分支）；组件里不要直接 `wx.cloud.callFunction`。
+- 回复是纯文本、≤80 字；`confidence` 与画像 `signal` 由云函数 `kb.js` 规则产出，不要让模型自由给 JSON。
+- 失败要回滚未答上的提问、把文本放回输入框并提示「岛上信号有点弱，再试一次」；限流提示不许出现错误码；按钮尺寸在 sending / disabled 之间不能跳。
+- 底部固定「回复由 AI 生成，仅供参考」（类目硬要求）；文案不写陪聊 / 陪伴，避免「拟人化互动」类目。
+- 会话只存本地 `dongao_chat_v1`（最近 30 条，上行 ≤8 条）；画像写回走 `utils/dongao-chat.applyReplySignal` → `utils/dongao-profile.applyChatSignal`，不改客群。
+- 问答内容的事实纪律与 `dongaoGenerate` 一致：只用语料里的事实，船班 / 票价 / 应急电话 / 厕所位置没采集就不编，给官方渠道或游客服务中心指引。
 
 ### 足迹页 `miniprogram/pages/history`
 

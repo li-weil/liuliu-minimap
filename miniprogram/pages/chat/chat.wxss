@@ -2,6 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: 28rpx;
+  /* tabBar 由原生承载；对话面板是内联卡片、输入区不吸底，所以不会被 tabBar 遮住。 */
   padding-bottom: 64rpx;
 }
 

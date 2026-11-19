@@ -11,6 +11,7 @@ const CLOUD_ONLY_ENDPOINTS = new Set([
   'generateCompanionNote',
   'saveTeamMissionCard',
   'updateTeamMemberDraftState',
+  'dongaoChat',
 ]);
 
 function normalizeThemeResponse(data, requestData, source) {
@@ -722,6 +723,20 @@ const ENDPOINTS = {
       safetyNote: (data && data.safetyNote) || '',
       spotName: (data && data.spotName) || '',
       debug: (data && data.debug) || null,
+    }),
+  },
+  // 对话只有云开发分支（dongao 系列没有 Web 后端），字段口径见 .tmp/m3-contract.md §3.2。
+  dongaoChat: {
+    cloudName: 'dongaoChat',
+    normalizeCloudResponse: (data) => ({
+      reply: (data && data.reply) || '',
+      confidence: (data && data.confidence) || 'low',
+      signal: data && data.signal && data.signal.need ? { need: data.signal.need, delta: 1 } : null,
+      sources: Array.isArray(data && data.sources) ? data.sources.slice(0, 4) : [],
+      fallback: !!(data && data.fallback),
+      rateLimited: !!(data && data.rateLimited),
+      used: Number(data && data.used) || 0,
+      limit: Number(data && data.limit) || 60,
     }),
   },
   listMyTeamWalks: {

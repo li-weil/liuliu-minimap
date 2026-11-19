@@ -1,0 +1,10 @@
+{
+  "provider": "cloudbase",
+  "model": "hy4-flash",
+  "fallbackModel": "hy3",
+  "allowDirectProvider": false,
+  "apiKey": "",
+  "baseUrl": "https://api.deepseek.com",
+  "modelDeepseek": "deepseek-flash",
+  "timeoutMs": 12000
+}

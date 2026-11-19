@@ -199,3 +199,31 @@ MVP 改造把新采集资料做成 AI 生成用的检索式语料，**并行新�
     node scripts/verify_dongao_cloud.js                 # 加跑 7 次生成断言（消耗少量模型额度）
 
 通过时末行输出「全部通过：东澳岛二期云端状态正常。」；失败会列出具体项。
+
+
+### 7.6 M3 新增：L0 岛级档案与 `dongaoChat`（2026-11-19）
+
+M3 的 AI 对话需要一份**岛级公共档案**（船班 / 交通 / 应急 / 设施 / 常见坑），它与 L1 点位档案、L2 片区索引一起被 `dongaoChat` 读取。
+
+| 项 | 内容 |
+| --- | --- |
+| 本地源 | `东澳岛/data/corpus/_island.json`（5 节 + `gaps[]`） |
+| 云存储 | `dongao-corpus/_island.json` |
+| 上传 | `node .tmp/tcb-run.js storage upload 东澳岛/data/corpus/_island.json dongao-corpus/_island.json --times 3` |
+| 语料总数 | 26 → **27**（1 份 `_index.json` + 1 份 `_island.json` + 25 份 L1） |
+
+`_island.json` 的事实边界（改内容前必读）：
+
+- 只放现有语料能支撑的岛级事实：东澳湾码头 / 游客服务中心、1/2/3 号线与 3 号线站序、东澳顶线走向、岛内尺度、应急通用号码（110 / 120）、防晒与礁石安全守则；
+- `gaps` 里明确列出**未采集**的字段：`ferry`（船班 / 票价 / 末班船）、`emergencyHotline`（岛上专线电话）、`toilets`（公共厕所位置）。云函数对这些字段只给"以官方渠道 / 码头公告 / 游客服务中心为准"，**任何情况下不得补造具体时刻与电话**；
+- 新增一条事实必须带 `source`（指向 L1 档案字段、`_index` 片区条目或 `东澳岛/_notes` 里的原始记录）。
+
+`dongaoChat` 部署（2026-11-19）：
+
+| 步骤 | 命令 | 说明 |
+| --- | --- | --- |
+| 部署函数 | `node .tmp/tcb-run.js fn deploy dongaoChat --dir cloudfunctions/dongaoChat --force --install-dependency true --runtime Nodejs18.15` | 必须带 `--dir`（否则会把项目根当代码包，报 `entryFile did not find`）；新函数用 `Nodejs18.15`（`Nodejs16.13` 只够改存量函数）；云端装依赖，不提交 `node_modules`；`package.json` 只依赖 `wx-server-sdk@4.0.2` |
+| 开模型 | 云开发控制台 → AI → 生文模型，开启 `hy4-flash` / `hy3` | 未开时 `cloud.ai()` 抛错，函数会自动逐级降级，最后走知识库直答（用户看到兜底话术而不是报错） |
+| 套餐 | 控制台 → 套餐管理，确认为**资源点套餐** | 非资源点套餐时 `createModel('cloudbase')` 不可用，自动退到 `hunyuan-v3` + `hy3` |
+| 免费额度 | 公众平台 → 行业能力 → 小程序成长计划（二期 10 亿 Token） | 只覆盖 `hy4-flash / hy4 / hy3 / deepseek-v4.1-flash` 等指定模型，且仅限小程序与云函数 |
+| 自检 | `node scripts/verify_dongao_cloud.js` | 已扩到 27 份语料 + `dongaoChat` 部署检查 + 2 条对话冒烟（无 OPENID，跳过限流） |
