@@ -19,6 +19,11 @@ const {
   isProfileComplete,
   applyChatSignal,
   describeProfile,
+  readProfile,
+  writeProfile,
+  clearProfile,
+  buildProfileView,
+  removeNeed,
 } = require('../miniprogram/utils/dongao-profile');
 
 let assertions = 0;
@@ -376,5 +381,126 @@ eq(describeProfile(null), {
   energyLabel: '走走停停',
   durationLabel: '半天',
 }, 'describeProfile 空画像兜底');
+
+// ---------- M5-A storage 适配器：readProfile / writeProfile / clearProfile ----------
+function createMemoryStorage() {
+  const store = Object.create(null);
+  return {
+    store,
+    getStorageSync(key) {
+      return Object.prototype.hasOwnProperty.call(store, key) ? JSON.parse(JSON.stringify(store[key])) : '';
+    },
+    setStorageSync(key, value) {
+      store[key] = JSON.parse(JSON.stringify(value));
+    },
+    removeStorageSync(key) {
+      delete store[key];
+    },
+  };
+}
+
+// 坏 storage：三个方法都抛错。画像块是首屏可选内容，任何 storage 异常都不能把页面打白。
+const badStorage = {
+  getStorageSync() { throw new Error('get fail'); },
+  setStorageSync() { throw new Error('set fail'); },
+  removeStorageSync() { throw new Error('remove fail'); },
+};
+
+eq(readProfile(null), createEmptyProfile(), 'readProfile 无 storage 返回空画像');
+eq(readProfile({}), createEmptyProfile(), 'readProfile 缺方法返回空画像');
+eq(readProfile(badStorage), createEmptyProfile(), 'readProfile 读抛错返回空画像，不抛');
+ok(writeProfile(null, createEmptyProfile()) === null, 'writeProfile 无 storage 返回 null');
+ok(writeProfile({}, createEmptyProfile()) === null, 'writeProfile 缺方法返回 null');
+ok(writeProfile(badStorage, createEmptyProfile()) === null, 'writeProfile 写抛错返回 null，不抛');
+ok(writeProfile(createMemoryStorage(), null) === null, 'writeProfile 非法 profile 返回 null');
+ok(writeProfile(createMemoryStorage(), 'not-an-object') === null, 'writeProfile 非对象 profile 返回 null');
+ok(clearProfile(null) === false, 'clearProfile 无 storage 返回 false');
+ok(clearProfile({}) === false, 'clearProfile 缺方法返回 false');
+ok(clearProfile(badStorage) === false, 'clearProfile 删抛错返回 false，不抛');
+
+const memoryStorage = createMemoryStorage();
+const storedProfile = scoreProfile({ companion: 1, goal: 0, energy: 0, duration: 3 }, { answeredAt: FIXED_NOW });
+eq(writeProfile(memoryStorage, storedProfile), storedProfile, 'writeProfile 返回实际写入的 profile');
+eq(readProfile(memoryStorage), sanitizeProfile(storedProfile), '注入 storage 写入后读出一致');
+ok(clearProfile(memoryStorage) === true, 'clearProfile 成功返回 true');
+eq(readProfile(memoryStorage), createEmptyProfile(), '清除后读到空画像');
+ok(clearProfile(memoryStorage) === true, '无 key 时 clearProfile 仍返回 true');
+
+// ---------- M5-A buildProfileView ----------
+const emptyView = buildProfileView(createEmptyProfile(), FIXED_NOW);
+ok(emptyView.hasAnswers === false, '空画像 hasAnswers=false');
+eq(emptyView.primaryLabel, '通用', '空画像 primaryLabel=通用');
+eq(emptyView.secondaryLabel, '', '空画像 secondaryLabel 空串');
+eq(emptyView.summaryLine, '', '空画像 summaryLine 空串');
+eq(emptyView.bars.map((item) => item.key), AUDIENCE_KEYS, 'bars 固定 4 项且顺序为 AUDIENCE_KEYS');
+eq(emptyView.bars.map((item) => item.label), ['情侣 / 朋友', '带娃家庭', '带长辈', '硬核探索'], 'bars label 同 AUDIENCE_LABELS 口径');
+eq(emptyView.bars.map((item) => item.score), [0, 0, 0, 0], '空画像 bars 全 0');
+eq(emptyView.chatNeeds, [], '空画像无对话偏好');
+eq(emptyView.updatedLabel, '', 'answeredAt=0 不显示更新文案');
+ok(emptyView.fresh === false, '空画像不新鲜');
+
+const fullProfileForView = scoreProfile({ companion: 1, goal: 0, energy: 0, duration: 0 }, { answeredAt: FIXED_NOW });
+const fullView = buildProfileView(fullProfileForView, FIXED_NOW);
+ok(fullView.hasAnswers === true, '答过题 hasAnswers=true');
+eq(fullView.summaryLine, '情侣 / 朋友 · 两三小时 · 能爬山走远', 'summaryLine 按 primary→secondary→duration→energy 拼接并跳过空项');
+eq(fullView.bars.map((item) => item.score), AUDIENCE_KEYS.map((key) => fullProfileForView.scores[key]), 'bars score 取画像 scores');
+ok(fullView.bars.every((item) => Number.isInteger(item.score) && item.score >= 0 && item.score <= 100), 'bars score 为 0–100 整数');
+eq(fullView.updatedLabel, '今天更新', '同一自然日更新文案');
+ok(fullView.fresh === true, '刚答完的画像新鲜');
+
+const secondaryView = buildProfileView(scoreProfile({ duration: 3 }, { answeredAt: FIXED_NOW }), FIXED_NOW);
+eq(secondaryView.secondaryLabel, '带长辈', 'secondaryLabel 同 AUDIENCE_LABELS 口径');
+eq(secondaryView.summaryLine, '情侣 / 朋友 · 带长辈 · 一整天以上 · 走走停停', 'summaryLine 含 secondary 且顺序固定');
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+eq(buildProfileView(storedProfile, FIXED_NOW).updatedLabel, '今天更新', '同日 answeredAt → 今天更新');
+eq(buildProfileView({ ...storedProfile, answeredAt: FIXED_NOW - DAY_MS }, FIXED_NOW).updatedLabel, '昨天更新', '1 天前 → 昨天更新');
+eq(buildProfileView({ ...storedProfile, answeredAt: FIXED_NOW - 3 * DAY_MS }, FIXED_NOW).updatedLabel, '3 天前更新', '3 天前 → 3 天前更新');
+
+const signalView = buildProfileView({
+  ...fullProfileForView,
+  signals: { 省心: 2, 出片: 2, 科普: 5, 挑战: 1 },
+  needs: ['科普', '出片'],
+  signalCount: 10,
+}, FIXED_NOW);
+eq(signalView.chatNeeds, [
+  { need: '科普', count: 5 },
+  { need: '出片', count: 2 },
+  { need: '省心', count: 2 },
+  { need: '挑战', count: 1 },
+], 'chatNeeds 按 count 降序、同分按 NEED_KEYS 顺序');
+ok(signalView.chatNeeds.length <= 4, 'chatNeeds 最多 4 项');
+eq(
+  buildProfileView({ ...fullProfileForView, signals: { 好看: 9, 出片: 1 } }, FIXED_NOW).chatNeeds,
+  [{ need: '出片', count: 1 }],
+  '非法 signal key 不进 chatNeeds'
+);
+
+// ---------- M5-A removeNeed ----------
+const needBase = {
+  ...fullProfileForView,
+  needs: ['科普', '出片'],
+  signals: { 出片: 3, 科普: 2 },
+  signalCount: 5,
+};
+const needSnapshot = JSON.parse(JSON.stringify(needBase));
+const invalidNeedResult = removeNeed(needBase, '好看');
+ok(invalidNeedResult.changed === false && invalidNeedResult.profile === needBase, '非法 need 原对象原样返回');
+const absentNeedResult = removeNeed(needBase, '挑战');
+ok(absentNeedResult.changed === false && absentNeedResult.profile === needBase, 'need 不在 signals/needs 时原样返回');
+const removedResult = removeNeed(needBase, '出片');
+ok(removedResult.changed === true, '正常移除 changed=true');
+ok(removedResult.profile !== needBase, '正常移除返回新对象');
+eq(removedResult.profile.signals, { 科普: 2 }, '只删 signals[need]，其它 signal 保留');
+eq(removedResult.profile.needs, ['科普'], 'needs 同步过滤掉该 need');
+eq(removedResult.profile.signalCount, 5, 'signalCount 不变');
+eq(removedResult.profile.answers, needBase.answers, 'answers 不变');
+eq(removedResult.profile.scores, needBase.scores, 'scores 不变');
+eq(needBase, needSnapshot, 'removeNeed 不改入参');
+eq(buildProfileView(removedResult.profile, FIXED_NOW).chatNeeds, [{ need: '科普', count: 2 }], '移除后视图 chips 同步');
+ok(removeNeed(null, '出片').changed === false, '非法 profile 原样返回');
+const needsOnly = { ...fullProfileForView, needs: ['省心'], signals: {} };
+const needsOnlyResult = removeNeed(needsOnly, '省心');
+ok(needsOnlyResult.changed === true && needsOnlyResult.profile.needs.length === 0, 'need 只在 needs 里也能清掉');
 
 console.log('Dongao profile verification passed (' + assertions + ' assertions).');

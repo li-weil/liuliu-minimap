@@ -39,6 +39,9 @@ function createFakeStorage(initial) {
     setStorageSync(key, value) {
       store[key] = value;
     },
+    removeStorageSync(key) {
+      delete store[key];
+    },
   };
 }
 
@@ -630,6 +633,33 @@ async function runPanelProbe() {
   console.log('ok   ' + name);
 }
 
+
+// ---------- 本地会话清理（utils/dongao-chat，与上面纯逻辑同层） ----------
+
+check('clearChatHistory 删除会话 key 并返回 true', () => {
+  const storage = createFakeStorage();
+  storage.setStorageSync(chatLib.CHAT_STORAGE_KEY, [{ id: 'm1', role: 'user', content: '你好', at: 1 }]);
+  assert.strictEqual(storage.getStorageSync(chatLib.CHAT_STORAGE_KEY).length, 1, '前置：key 已写入');
+  assert.strictEqual(chatLib.clearChatHistory(storage), true, '清除应返回 true');
+  assert.strictEqual(storage.getStorageSync(chatLib.CHAT_STORAGE_KEY), '', '会话 key 应被删除');
+});
+
+check('clearChatHistory 无 key / 坏 storage 都不抛', () => {
+  const storage = createFakeStorage();
+  assert.strictEqual(chatLib.clearChatHistory(storage), true, '没有 key 时也返回 true');
+  assert.strictEqual(chatLib.clearChatHistory(null), false, '无 storage 返回 false');
+  const throwing = { removeStorageSync() { throw new Error('remove fail'); } };
+  assert.strictEqual(chatLib.clearChatHistory(throwing), false, '删除抛错返回 false');
+});
+
+check('clearChatHistory 只删会话 key，不整体替换注入的 storage', () => {
+  const storage = createFakeStorage();
+  storage.setStorageSync(chatLib.CHAT_STORAGE_KEY, []);
+  storage.setStorageSync('other_key', 'keep-me');
+  assert.strictEqual(chatLib.clearChatHistory(storage), true);
+  assert.strictEqual(storage.getStorageSync('other_key'), 'keep-me', '其它 key 不受影响');
+  assert.strictEqual(Object.keys(storage.store).length, 1, '只删掉会话 key');
+});
 (async () => {
   await runServiceProbe();
   await runPanelProbe();

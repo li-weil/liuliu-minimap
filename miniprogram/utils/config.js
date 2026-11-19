@@ -13,6 +13,8 @@ module.exports = {
   dongaoPreviewEnabled: true,
   // 东澳岛 AI 对话「遛遛」；置 0/false 时隐藏所有入口，pages/chat 保持兜底页形态。
   dongaoChatEnabled: true,
+  // 小程序备案号：下来后填在这里；空串时「我的 → 关于」不渲染该行，不许在页面里写死。
+  dongaoBeianNumber: '',
   useCloudWalkStorage: true,
   useCloudMediaStorage: true,
 };

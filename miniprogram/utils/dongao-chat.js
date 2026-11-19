@@ -164,6 +164,19 @@ function writeHistory(storage, messages) {
   return normalized;
 }
 
+// 清除本地会话：设置页「清除本地数据」要和画像一起清，失败返回 false 但不抛。
+function clearChatHistory(storage) {
+  if (!storage || typeof storage.removeStorageSync !== 'function') {
+    return false;
+  }
+  try {
+    storage.removeStorageSync(CHAT_STORAGE_KEY);
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
 // 画像只读：清理口径统一交给 dongao-profile.sanitizeProfile，不在这里重复实现。
 function readProfile(storage) {
   try {
@@ -207,6 +220,7 @@ module.exports = {
   buildExampleQuestions,
   readHistory,
   writeHistory,
+  clearChatHistory,
   readProfile,
   applyReplySignal,
 };

@@ -363,6 +363,48 @@ function sanitizeProfile(raw, now) {
   };
 }
 
+// storage 适配器：全部以参数注入（页面传 wx，node 单测传假 storage），模块自身不 require wx。
+// 读失败一律降级成空画像：画像缺席只让推荐退化成通用，不该阻断首屏其它块。
+function readProfile(storage) {
+  try {
+    if (!storage || typeof storage.getStorageSync !== 'function') {
+      return createEmptyProfile();
+    }
+    return sanitizeProfile(storage.getStorageSync(PROFILE_STORAGE_KEY));
+  } catch (error) {
+    return createEmptyProfile();
+  }
+}
+
+// 写失败返回 null 而不抛：调用方只需要据此提示"没保存上"，其它交互照常。
+function writeProfile(storage, profile) {
+  if (!isPlainObject(profile)) {
+    return null;
+  }
+  if (!storage || typeof storage.setStorageSync !== 'function') {
+    return null;
+  }
+  try {
+    storage.setStorageSync(PROFILE_STORAGE_KEY, profile);
+  } catch (error) {
+    return null;
+  }
+  return profile;
+}
+
+// 清除同样不抛：设置页要连续清画像和对话，一个失败不能中断另一个。
+function clearProfile(storage) {
+  if (!storage || typeof storage.removeStorageSync !== 'function') {
+    return false;
+  }
+  try {
+    storage.removeStorageSync(PROFILE_STORAGE_KEY);
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
 function isProfileFresh(profile, now) {
   if (!isPlainObject(profile) || profile.version !== PROFILE_VERSION) {
     return false;
@@ -464,6 +506,96 @@ function describeProfile(profile) {
   };
 }
 
+// 本地日期天序号：只比较自然日，避免把 23:59 和次日 00:01 算成同一天 / 差一天。
+function calendarDayIndex(timestamp) {
+  const date = new Date(timestamp);
+  return Math.floor((date.getTime() - date.getTimezoneOffset() * 60000) / 86400000);
+}
+
+// 页面视图投影：把画像压成「一行摘要 + 4 条条形 + 对话偏好 chips」。
+// 页面不再自己拼文案 / 排序，避免同一口径在 wxml 和 js 里各写一遍。
+function buildProfileView(profile, now) {
+  const current = Number.isFinite(now) ? now : Date.now();
+  // 复用 sanitizeProfile：页面传进来的可能是旧版本 / 脏 storage 数据，视图层也要兜住。
+  const source = sanitizeProfile(profile, current);
+  const hasAnswers = Object.keys(source.answers).length > 0;
+  const primaryLabel = AUDIENCE_LABELS[source.primary] || AUDIENCE_LABELS.general;
+  const secondaryLabel = source.secondary ? (AUDIENCE_LABELS[source.secondary] || '') : '';
+  const energyLabel = ENERGY_LABELS[source.energy] || '';
+  const durationLabel = DURATION_LABELS[source.duration] || '';
+
+  // 空画像不拼「通用 · 半天 · 走走停停」：那会让用户以为自己答过题。
+  let summaryLine = '';
+  if (hasAnswers) {
+    summaryLine = [primaryLabel, secondaryLabel, durationLabel, energyLabel]
+      .filter((item) => !!item)
+      .join(' · ');
+  }
+
+  const bars = AUDIENCE_KEYS.map((key) => ({
+    key,
+    label: AUDIENCE_LABELS[key],
+    score: source.scores[key],
+  }));
+
+  // 对话偏好只展示真的记过的项：count 降序，同分按 NEED_KEYS 顺序，最多 4 项。
+  const chatNeeds = NEED_KEYS
+    .map((need, index) => ({ need, count: source.signals[need] || 0, index }))
+    .filter((item) => item.count > 0)
+    .sort((a, b) => (b.count - a.count) || (a.index - b.index))
+    .slice(0, 4)
+    .map((item) => ({ need: item.need, count: item.count }));
+
+  let updatedLabel = '';
+  if (source.answeredAt > 0) {
+    const dayDiff = calendarDayIndex(current) - calendarDayIndex(source.answeredAt);
+    if (dayDiff <= 0) {
+      updatedLabel = '今天更新';
+    } else if (dayDiff === 1) {
+      updatedLabel = '昨天更新';
+    } else {
+      updatedLabel = dayDiff + ' 天前更新';
+    }
+  }
+
+  return {
+    hasAnswers,
+    primaryLabel,
+    secondaryLabel,
+    energyLabel,
+    durationLabel,
+    summaryLine,
+    bars,
+    chatNeeds,
+    updatedLabel,
+    fresh: isProfileFresh(source, current),
+  };
+}
+
+// 用户手动否掉一条对话偏好：只删这条，不动客群四维 / 体力 / 时长。
+// 返回新对象而不是就地改，因为页面会把它直接写回 storage，入参可能是当前 data.profile。
+function removeNeed(profile, need) {
+  if (!isPlainObject(profile) || NEED_KEYS.indexOf(need) === -1) {
+    return { profile, changed: false };
+  }
+  const sourceSignals = isPlainObject(profile.signals) ? profile.signals : {};
+  const sourceNeeds = Array.isArray(profile.needs) ? profile.needs : [];
+  const inSignals = Object.prototype.hasOwnProperty.call(sourceSignals, need);
+  if (!inSignals && sourceNeeds.indexOf(need) === -1) {
+    return { profile, changed: false };
+  }
+  const signals = {};
+  Object.keys(sourceSignals).forEach((key) => {
+    if (key !== need) {
+      signals[key] = sourceSignals[key];
+    }
+  });
+  return {
+    profile: { ...profile, needs: sourceNeeds.filter((item) => item !== need), signals },
+    changed: true,
+  };
+}
+
 module.exports = {
   PROFILE_STORAGE_KEY,
   PROFILE_VERSION,
@@ -482,4 +614,9 @@ module.exports = {
   isProfileComplete,
   applyChatSignal,
   describeProfile,
+  readProfile,
+  writeProfile,
+  clearProfile,
+  buildProfileView,
+  removeNeed,
 };

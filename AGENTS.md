@@ -156,11 +156,17 @@
 - 已结束单人记录支持详情页分享给微信朋友。
 - 已结束同行记录的删除只影响当前用户视角，不联动删除其他成员数据。
 
-### 个人页 `miniprogram/pages/profile`
+### 个人页 `miniprogram/pages/profile`（M5 已落地）
 
-- 优先表达账号状态、授权状态、数据入口和反馈入口。
-- 登录、退出、恢复登录的文案必须谨慎，不要误导用户。
-- 状态切换不能造成布局大跳动。
+- 页面固定 5 块、顺序不变：身份 → 我的画像 → 我的卡册 → 设置 → 关于。不要加第 6 块，也不要在本页再造 AI 对话入口（对话在 tab「问问遛遛」和记录页浮层）。
+- 身份块的登录 / 恢复登录 / 注册 / 修改资料 / 退出 / 隐私授权逻辑逐行保留，只换外层容器；登录、退出、恢复登录的文案必须谨慎，不要误导用户。
+- 画像只读 `utils/dongao-profile.buildProfileView` 的产物（摘要、4 条条形、更新时间、可删除的对话偏好 chips）；chips 删除走 `removeNeed` → `writeProfile`，问卷写回必须带旧 profile（保留对话 `signals / signalCount`），不改客群。
+- 页面**不许**直接读写 `dongao_profile_v1` / `dongao_chat_v1` 字面量：画像走 `utils/dongao-profile`（`readProfile / writeProfile / clearProfile`），对话清空走 `utils/dongao-chat` 的 `clearChatHistory`。
+- 「清除本地数据」必须 `wx.showModal` 二次确认（title「清除本地数据」，`confirmText`「清除」、`confirmColor` `#a55449`），只清本机 `dongao_profile_v1` + `dongao_chat_v1`；文案写明「会清掉本机画像与对话记录，清除后重新进小程序要重新回答 4 题。账号资料与历史足迹不会删除。」；不能顺手删账号资料、云端记录、成就或同行数据。
+- 成就没有独立列表页入口：卡册只保留「已解锁 N 项成就」数字（登录且拉取成功、`achievementLoaded` 为真才显示，失败/未登录隐藏，不显示 0）和 ghost 级「打开历史足迹」（`wx.switchTab`）。N 的口径以 `listMyAchievements()` 的 `summary.unlockedCount` 为准（`totalCount > 0` 时）；拿不到 summary 或 `totalCount` 为 0 才数 `unlocked === true`，连该字段都没有才按条目总数（`countUnlockedAchievements`）。`pages/history/*` 本轮零改动，成就列表与详情仍从历史足迹页进（已接受偏差）。
+- 关于块：版本号空则「开发版」；备案信息行仅在 `utils/config.js` 的 `dongaoBeianNumber` 非空时渲染，**不许写死 / 编造备案号与客服电话**；客服用 `<button open-type="contact">`。
+- 问卷复用 `components/questionnaire` 覆盖层；`answers` 为空（稍后再说 / 全跳过）视作取消，不写画像。
+- 禁用词：陪聊 / 陪伴 / AI 伴侣；视觉只用现有暖米底色板，无 emoji / 渐变 / 新图标；长昵称与成就文案要截断，状态切换不能造成布局大跳动。
 
 ### 同行相关页面
 

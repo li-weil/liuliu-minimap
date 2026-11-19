@@ -3,6 +3,7 @@
   "enableShareAppMessage": true,
   "enableShareTimeline": true,
   "usingComponents": {
-    "privacy-consent": "/components/privacy-consent/privacy-consent"
+    "privacy-consent": "/components/privacy-consent/privacy-consent",
+    "questionnaire": "/components/questionnaire/questionnaire"
   }
 }

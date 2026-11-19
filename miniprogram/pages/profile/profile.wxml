@@ -1,11 +1,10 @@
 <view class="page-shell profile-page">
-  <view class="profile-card">
+  <!-- 1. 身份：原有登录 / 恢复登录 / 注册 / 编辑 / 退出逻辑逐行保留，只换外层容器。 -->
+  <view class="profile-card profile-card-identity">
     <view class="profile-card-head">
-      <view>
-        <view class="profile-kicker">个人足迹册</view>
-        <view class="profile-title">{{user ? '我的身份' : (pageMode === 'login' ? '恢复登录' : '设置资料')}}</view>
-        <view class="profile-subtitle">{{user ? '头像和昵称会用于足迹保存与同行漫步。' : '登录后可以保存足迹、恢复成就和继续进行中的漫步。'}}</view>
-      </view>
+      <view class="profile-kicker">个人足迹册</view>
+      <view class="section-title">身份</view>
+      <view class="section-subtitle">{{user ? '头像和昵称会用于足迹保存与同行漫步。' : '登录后可以保存足迹、恢复成就和继续进行中的漫步。'}}</view>
     </view>
 
     <view wx:if="{{checkingAccount && !user}}" class="profile-skeleton-block">
@@ -60,7 +59,120 @@
       </view>
     </view>
   </view>
+
+  <!-- 2. 我的画像：只读 buildProfileView 的产物，chips 删除走 removeNeed。 -->
+  <view class="profile-card">
+    <view class="section-title">我的画像</view>
+    <view class="section-subtitle profile-block-desc">推荐和主题生成会参考这里的偏好。</view>
+
+    <view wx:if="{{profileView && profileView.hasAnswers}}" class="profile-view-block">
+      <view wx:if="{{profileView.summaryLine}}" class="profile-summary-line">{{profileView.summaryLine}}</view>
+
+      <view class="profile-bars">
+        <view wx:for="{{profileView.bars}}" wx:key="key" class="profile-bar-row">
+          <view class="profile-bar-label">{{item.label}}</view>
+          <view class="profile-bar-track">
+            <view class="profile-bar-fill" style="width:{{item.score}}%"></view>
+          </view>
+          <view class="profile-bar-score">{{item.score}}</view>
+        </view>
+      </view>
+
+      <view wx:if="{{profileView.updatedLabel}}" class="profile-meta">{{profileView.updatedLabel}}</view>
+
+      <view wx:if="{{profileView.chatNeeds.length}}" class="profile-needs">
+        <view class="profile-needs-label">对话记下的偏好</view>
+        <view class="profile-need-list">
+          <view wx:for="{{profileView.chatNeeds}}" wx:key="need" class="profile-need-chip" hover-class="profile-need-chip-active" bindtap="handleRemoveNeed" data-need="{{item.need}}">
+            <text class="profile-need-text">{{item.need}}</text>
+            <text class="profile-need-remove">×</text>
+          </view>
+        </view>
+      </view>
+
+      <button class="ghost-btn profile-inline-btn" bindtap="handleOpenQuestionnaire">重新测一测</button>
+    </view>
+
+    <view wx:else class="profile-empty">
+      <view class="profile-empty-title">还没有你的画像</view>
+      <view class="profile-empty-copy">答 4 道小题，推荐和主题生成会更贴合这次的同行人和体力。</view>
+      <button class="primary-btn profile-inline-btn" bindtap="handleOpenQuestionnaire">做个 4 题小测</button>
+    </view>
+
+    <view class="profile-note">画像只存在本机，清除后需要重新回答。</view>
+  </view>
+
+  <!-- 3. 我的卡册：成就只以数字呈现（无独立列表页），入口统一走历史足迹。 -->
+  <view class="profile-card">
+    <view class="section-title">我的卡册</view>
+    <view class="section-subtitle profile-block-desc">走过的路会收进足迹，解锁的成就在这里累计。</view>
+    <view wx:if="{{achievementLoaded}}" class="profile-achievement-line">已解锁 <text class="profile-achievement-count">{{unlockedCount}}</text> 项成就</view>
+    <button class="ghost-btn profile-inline-btn" bindtap="handleOpenHistory">打开历史足迹</button>
+  </view>
+
+  <!-- 4. 设置：定位三态 / 隐私指引 / 意见反馈 / 清除本地数据。 -->
+  <view class="profile-card">
+    <view class="section-title">设置</view>
+
+    <view class="profile-setting-row">
+      <view class="profile-setting-main">
+        <view class="profile-setting-title">定位权限</view>
+        <view class="profile-setting-value profile-setting-value-{{locationStatus}}">{{locationStatusText}}</view>
+        <view class="profile-setting-hint">{{locationHintText}}</view>
+      </view>
+      <button class="ghost-btn profile-setting-btn" bindtap="handleOpenSetting">去设置</button>
+    </view>
+
+    <view class="profile-setting-row">
+      <view class="profile-setting-main">
+        <view class="profile-setting-title">隐私指引</view>
+        <view class="profile-setting-hint">查看小程序收集与使用信息的说明。</view>
+      </view>
+      <button class="ghost-btn profile-setting-btn" bindtap="handleOpenPrivacyContract">查看隐私指引</button>
+    </view>
+
+    <view class="profile-setting-row">
+      <view class="profile-setting-main">
+        <view class="profile-setting-title">意见反馈</view>
+        <view class="profile-setting-hint">用得不顺手、内容有误，都可以告诉我们。</view>
+      </view>
+      <button class="ghost-btn profile-setting-btn" bindtap="handleOpenFeedback">去反馈</button>
+    </view>
+
+    <view class="profile-setting-row">
+      <view class="profile-setting-main">
+        <view class="profile-setting-title">清除本地数据</view>
+        <view class="profile-setting-hint">只清本机画像与对话记录，不含账号数据。</view>
+      </view>
+      <button class="ghost-btn profile-setting-btn profile-danger-btn" bindtap="handleClearLocalData" loading="{{clearingLocalData}}" disabled="{{clearingLocalData}}">清除</button>
+    </view>
+  </view>
+
+  <!-- 5. 关于：版本号 / 备案号（仅配置非空时显示）/ 客服。 -->
+  <view class="profile-card">
+    <view class="section-title">关于</view>
+
+    <view class="profile-about-row">
+      <text class="profile-about-label">版本</text>
+      <text class="profile-about-value">{{versionLabel}}</text>
+    </view>
+
+    <view wx:if="{{beianNumber}}" class="profile-about-row">
+      <text class="profile-about-label">备案号</text>
+      <text class="profile-about-value">{{beianNumber}}</text>
+    </view>
+
+    <view class="profile-about-row">
+      <view class="profile-about-main">
+        <text class="profile-about-label">客服</text>
+        <text class="profile-about-hint">遇到问题可以直接找客服。</text>
+      </view>
+      <button class="ghost-btn profile-contact-btn" open-type="contact">联系客服</button>
+    </view>
+  </view>
 </view>
+
+<questionnaire visible="{{questionnaireVisible}}" questions="{{questions}}" bind:finish="handleQuestionnaireFinish" />
 
 <privacy-consent
   visible="{{privacyPopup.visible}}"
