@@ -12,6 +12,8 @@ const CLOUD_ONLY_ENDPOINTS = new Set([
   'saveTeamMissionCard',
   'updateTeamMemberDraftState',
   'dongaoChat',
+  // 画像云端留存只有云开发分支（userProfiles 集合按 _openid），Web 后端模式下也必须走云函数。
+  'userProfile',
 ]);
 
 function normalizeThemeResponse(data, requestData, source) {
@@ -737,6 +739,19 @@ const ENDPOINTS = {
       rateLimited: !!(data && data.rateLimited),
       used: Number(data && data.used) || 0,
       limit: Number(data && data.limit) || 60,
+    }),
+  },
+  // 画像云端留存：userProfiles 集合按 _openid 一坑一份，只有云开发分支（同 dongaoChat）。
+  // profile 必须是 plain object：数组 / 字符串一律按"没拿到"处理，页面只面对 null 或画像两种形态。
+  userProfile: {
+    cloudName: 'userProfile',
+    normalizeCloudResponse: (data) => ({
+      ok: !!(data && data.ok),
+      profile: data && data.profile && typeof data.profile === 'object' && !Array.isArray(data.profile)
+        ? data.profile
+        : null,
+      expired: !!(data && data.expired),
+      removed: Number(data && data.removed) || 0,
     }),
   },
   listMyTeamWalks: {

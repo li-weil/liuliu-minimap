@@ -19,6 +19,25 @@ function isCacheFresh(entry) {
   return !!entry && (Date.now() - entry.ts) < CORPUS_CACHE_TTL_MS;
 }
 
+// === 云端画像兜底（M1：画像上云后，客户端没带画像维度时按 OPENID 读一次） ===
+// 只读 userProfiles，7 天内有效；集合不存在 / 无权限一律静默降级为通用画像，不影响生成。
+const PROFILE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+async function loadCloudProfile(openid) {
+  if (!openid) return null;
+  try {
+    const res = await db.collection('userProfiles').where({ _openid: openid }).limit(1).get();
+    const doc = res && res.data && res.data[0];
+    if (!doc) return null;
+    const answeredAt = Number(doc.answeredAt) || 0;
+    if (!answeredAt || Date.now() - answeredAt > PROFILE_TTL_MS) return null;
+    return doc;
+  } catch (error) {
+    console.warn('[dongaoGenerate] cloud profile skipped:', error && error.message);
+    return null;
+  }
+}
+
 // === AI call ===
 
 function getAiConfig() {
@@ -352,12 +371,22 @@ exports.main = async (event) => {
   const visitorRules = typeof guideText === 'string' ? guideText.slice(0, 600) : '';
 
   // 语料检索（L1 点位档案 → L2 片区 → L3 风格样本）；为空则走原 prompt
-  const preference = corpusLib.normalizePreference(event.preference);
+  let preference = corpusLib.normalizePreference(event.preference);
   const recentMissions = corpusLib.normalizeRecentMissions(event.recentMissions);
   // 游客画像入参：白名单/枚举校验，非法值静默丢弃；全缺省时下面的画像行不会追加
-  const needs = corpusLib.normalizeNeeds(event.needs);
-  const energy = corpusLib.normalizeEnergy(event.energy);
-  const duration = corpusLib.normalizeDuration(event.duration);
+  let needs = corpusLib.normalizeNeeds(event.needs);
+  let energy = corpusLib.normalizeEnergy(event.energy);
+  let duration = corpusLib.normalizeDuration(event.duration);
+  // 四个维度全缺省 = 客户端没有画像（换手机 / 清缓存）：按 OPENID 从云端画像补一次。
+  if (!needs.length && !energy && !duration && !preference) {
+    const cloudProfile = await loadCloudProfile(wxContext && wxContext.OPENID);
+    if (cloudProfile) {
+      needs = corpusLib.normalizeNeeds(cloudProfile.needs);
+      energy = corpusLib.normalizeEnergy(cloudProfile.energy);
+      duration = corpusLib.normalizeDuration(cloudProfile.duration);
+      preference = corpusLib.normalizePreference(cloudProfile.primary);
+    }
+  }
   const profileLine = corpusLib.buildProfileLine({ needs, energy, duration });
   const corpusContext = corpusLib.buildCorpusContext({
     mapName,
