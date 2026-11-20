@@ -1,6 +1,6 @@
-// M2-B 静态自检：record 页东澳岛「点位任务条」+ walk-detail 的 island 卡片接线。
+// 静态自检：record 页地图/地点 → 定位开关条（点位任务条已按真机反馈移除）+ walk-detail 的 island 卡片接线。
 // 只读源码、调用 utils/dongao-card.js 的纯函数；不 require 页面（页面依赖 wx / Page，需要真机或开发者工具）。
-// 口径：.tmp/m2-contract.md §3 / §4 / §5。
+// 口径：.tmp/m2-contract.md §4 / §5 + 2026-11-20 真机反馈（去掉地图下打卡进度栏）。
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -38,63 +38,45 @@ function countOf(source, token) {
   return source.split(token).length - 1;
 }
 
-check('record.wxml 的 dongao-spot-bar 只在 draft.walkMode === dongao 时渲染', () => {
-  assert.strictEqual(countOf(recordWxml, 'class="dongao-spot-bar"'), 1, '点位条应只有一个根节点');
-  const barAt = recordWxml.indexOf('class="dongao-spot-bar"');
-  const tag = recordWxml.slice(recordWxml.lastIndexOf('<view', barAt), recordWxml.indexOf('>', barAt) + 1);
-  assert.ok(tag.indexOf("wx:if=\"{{draft.walkMode === 'dongao'}}\"") > -1, '点位条必须被 draft.walkMode 判定包住: ' + tag);
+check('record.wxml：地图/地点之后直接是定位开关条，不再有打卡进度栏', () => {
+  assert.strictEqual(countOf(recordWxml, 'class="dongao-spot-bar"'), 0, '点位条应已从 record.wxml 删除');
+  assert.strictEqual(countOf(recordWxml, 'class="record-progress"'), 0, '旧版进度条应已删除');
+  assert.strictEqual(recordWxml.indexOf('已打卡'), -1, 'record.wxml 不应再出现「已打卡 x/x」');
+  assert.strictEqual(recordWxml.indexOf('missionProgressPercent'), -1, 'record.wxml 不应再渲染进度百分比');
+
   const heroAt = recordWxml.indexOf('class="record-hero"');
+  const mapAt = recordWxml.indexOf('class="record-map"');
+  const metaAt = recordWxml.indexOf('class="record-meta"');
   const statusAt = recordWxml.indexOf('class="location-status-bar"');
-  assert.ok(heroAt > -1 && barAt > heroAt && statusAt > barAt, '点位条应位于 record-hero 之后、location-status-bar 之前');
+  const workbenchAt = recordWxml.indexOf('class="mission-workbench"');
+  assert.ok(heroAt > -1 && mapAt > heroAt, 'record-hero 内应有地图');
+  assert.ok(metaAt > mapAt, '地点应在图之下');
+  assert.ok(statusAt > metaAt, '定位开关条应紧随地点');
+  assert.ok(workbenchAt > statusAt, '定位条之后才是任务区');
+  const between = recordWxml.slice(metaAt, statusAt);
+  assert.ok(between.indexOf('dongao-spot') === -1 && between.indexOf('progress') === -1, '地点与定位条之间不应再夹任何进度栏');
 });
 
-check('点位条三段式：点位名可省略、距离按可信定位出没、打卡进度复用已有字段', () => {
-  const barAt = recordWxml.indexOf('class="dongao-spot-bar"');
-  const barBlock = recordWxml.slice(barAt, recordWxml.indexOf('class="location-status-bar"'));
-  assert.ok(barBlock.indexOf('>{{spotBarName}}<') > -1, '左侧应渲染 spotBarName');
-  assert.ok(barBlock.indexOf('class="dongao-spot-distance"') > -1, '缺少距离 pill');
-  assert.ok(barBlock.indexOf('wx:if="{{spotDistanceLabel}}"') > -1, '距离 pill 应绑定 spotDistanceLabel（无可信定位时为空串）');
-  assert.ok(barBlock.indexOf('打卡 {{missionCompletedCount}}/{{missionTotalCount}}') > -1, '右侧打卡进度应复用已有字段');
-});
-
-check('record.js 复用 dongao-spots 的距离函数，并按 4 个位置参数调用', () => {
-  assert.ok(/const \{ distanceBetweenMeters \} = require\('\.\.\/\.\.\/utils\/dongao-spots'\);/.test(recordJs), '缺少 dongao-spots.distanceBetweenMeters 引入');
-  assert.ok(recordJs.indexOf('distanceBetweenMeters(fromLatitude, fromLongitude, spotLatitude, spotLongitude)') > -1, 'distanceBetweenMeters 应按 dongao-spots 的 4 个位置参数调用');
+check('record.js 不再计算点位距离（点位条已按真机反馈移除）', () => {
+  [
+    'distanceBetweenMeters',
+    'SPOT_ARRIVED_METERS',
+    'SPOT_FAR_METERS',
+    'SPOT_DISTANCE_STEP_METERS',
+    'formatSpotDistanceLabel',
+    'resolveSpotDistanceMeters',
+    'buildSpotDistancePatch',
+    'spotDistanceLabel',
+    'spotDistanceMeters',
+  ].forEach((token) => {
+    assert.strictEqual(recordJs.indexOf(token), -1, 'record.js 仍残留点位距离逻辑：' + token);
+  });
   assert.ok(recordJs.indexOf('function getDistanceMeters') > -1, '页面原有的轨迹距离函数应保持原样');
 });
 
-check('距离阈值常量与文案口径固定（80m 到点 / 5km 偏远 / 15m 节流）', () => {
-  assert.ok(/const SPOT_ARRIVED_METERS = 80;/.test(recordJs), 'SPOT_ARRIVED_METERS 应为 80');
-  assert.ok(/const SPOT_FAR_METERS = 5000;/.test(recordJs), 'SPOT_FAR_METERS 应为 5000');
-  assert.ok(/const SPOT_DISTANCE_STEP_METERS = 15;/.test(recordJs), '距离节流步长应为 15m');
-  assert.ok(recordJs.indexOf('meters < SPOT_ARRIVED_METERS') > -1, '到点判定应使用 SPOT_ARRIVED_METERS');
-  assert.ok(recordJs.indexOf('meters > SPOT_FAR_METERS') > -1, '偏远判定应使用 SPOT_FAR_METERS');
-  ['到啦，就在附近', '离这条任务有点远', '还有 ', 'toFixed(1)'].forEach((token) => {
-    assert.ok(recordJs.indexOf(token) > -1, '距离文案缺少 ' + token);
-  });
-  assert.ok(/if \(distanceMeters === null \|\| distanceMeters === undefined/.test(recordJs), '距离文案必须显式判 null，不能把 null 当 0 米');
-});
-
-check('距离只在有可信定位时计算：无轨迹点且未开定位 → null', () => {
-  const resolver = sliceBetween(recordJs, 'function resolveSpotDistanceMeters(draft, isTracking) {', 'function resolveSpotBarName');
-  assert.ok(resolver.indexOf('const routePoints = Array.isArray(draft.routePoints)') > -1, '当前位置应优先取 routePoints');
-  assert.ok(resolver.indexOf('if (!isTracking) {') > -1, '无轨迹点时只能退回 draft 当前位置，且必须在定位开启时');
-  assert.ok(resolver.indexOf('return null;') > -1, '非法坐标 / 无定位应返回 null');
-});
-
-check('距离更新节流，且不在 appendTrackPoint 里重复 setData', () => {
-  const patchBody = sliceBetween(recordJs, 'buildSpotDistancePatch(draft) {', 'getActiveMissionKey() {');
-  assert.ok(patchBody.indexOf('Math.abs(distanceMeters - previous.meters) < SPOT_DISTANCE_STEP_METERS') > -1, '缺少 15m 差值节流');
-  assert.ok(patchBody.indexOf('spotDistanceMeters: Math.round(distanceMeters),') > -1, '缺少 spotDistanceMeters 下发');
-  assert.ok(patchBody.indexOf('spotDistanceLabel: label,') > -1, '缺少 spotDistanceLabel 下发');
-  const appendBody = sliceBetween(recordJs, 'appendTrackPoint(location) {', 'async handleSave()');
-  assert.strictEqual(countOf(appendBody, 'setData('), 0, 'appendTrackPoint 不应额外 setData（走 setDraft → refreshState）');
-});
-
-check('refreshState 同步点位条标题与距离，不动原有字段', () => {
+check('refreshState 仍同步点位名与任务计数，不动原有字段', () => {
   const refreshBody = sliceBetween(recordJs, 'refreshState() {', 'setDraft(nextDraft) {');
-  assert.ok(refreshBody.indexOf('spotBarName: resolveSpotBarName(theme, nextDraft),') > -1, 'refreshState 未写 spotBarName');
-  assert.ok(refreshBody.indexOf('...this.buildSpotDistancePatch(nextDraft),') > -1, 'refreshState 未合并距离 patch');
+  assert.ok(refreshBody.indexOf('spotBarName: resolveSpotBarName(theme, nextDraft),') > -1, 'refreshState 未写 spotBarName（chat-panel 的 spotName 用它）');
   ['missionCompletedCount:', 'missionProgressPercent:', 'routeStats,'].forEach((token) => {
     assert.ok(refreshBody.indexOf(token) > -1, 'refreshState 原有字段被破坏：' + token);
   });
@@ -157,22 +139,11 @@ check('formatCardStats 空值不产生 0 m / 0分 / 0/0 打卡', () => {
   assert.deepStrictEqual(filled.items, ['42分', '1.2km', '2/3 打卡']);
 });
 
-check('record.wxss 点位条：暖底浅块 + 1rpx 细边 + 点位名省略号 + 海岛绿 pill', () => {
-  const barAt = recordWxss.indexOf('.dongao-spot-bar {');
-  assert.ok(barAt > -1, 'record.wxss 缺少 .dongao-spot-bar');
-  const statusAt = recordWxss.indexOf('.location-status-bar {');
-  const barSection = recordWxss.slice(barAt, statusAt);
-  assert.ok(barSection.indexOf('background: #faf4ea;') > -1, '点位条应是暖底浅块');
-  assert.ok(barSection.indexOf('border: 1rpx solid') > -1, '点位条应有 1rpx 细边');
-  assert.ok(barSection.indexOf('border-radius: 30rpx;') > -1, '圆角应与 location-status-bar 同档');
-  assert.strictEqual(barSection.indexOf('box-shadow'), -1, '契约要求不加新阴影');
-  assert.ok(barSection.indexOf('text-overflow: ellipsis;') > -1, '点位名必须 text-overflow: ellipsis');
-  assert.ok(barSection.indexOf('white-space: nowrap;') > -1, '点位条窄屏不换行');
-  const pillAt = barSection.indexOf('.dongao-spot-distance {');
-  assert.ok(pillAt > -1, '缺少 .dongao-spot-distance');
-  const pillRule = barSection.slice(pillAt, barSection.indexOf('}', pillAt));
-  assert.ok(pillRule.indexOf('background: #e2efe9;') > -1, '距离 pill 应使用 accentSoft 浅底');
-  assert.ok(pillRule.indexOf('color: #2f6f6a;') > -1, '距离 pill 应使用海岛绿文字');
+check('record.wxss：点位条/进度条样式已清掉，定位条保留', () => {
+  assert.strictEqual(recordWxss.indexOf('.dongao-spot-bar'), -1, 'record.wxss 不应再保留 .dongao-spot-bar');
+  assert.strictEqual(recordWxss.indexOf('.record-progress'), -1, 'record.wxss 不应再保留 .record-progress');
+  assert.ok(recordWxss.indexOf('.record-map {') > -1, '地图样式应保留');
+  assert.ok(recordWxss.indexOf('.location-status-bar {') > -1, '定位开关条样式应保留');
 });
 
 console.log('');

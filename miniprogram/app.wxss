@@ -33,7 +33,6 @@ button::after {
 .hero-card,
 .section-card,
 .theme-card,
-.walk-card,
 .mission-card {
   background: #fffdf8;
   border: 1rpx solid rgba(126, 111, 89, 0.16);
@@ -92,7 +91,6 @@ button::after {
 
 .pill:active,
 .pill-active:active,
-.walk-card:active,
 .mission-card:active,
 .theme-card:active {
   transform: scale(0.98);

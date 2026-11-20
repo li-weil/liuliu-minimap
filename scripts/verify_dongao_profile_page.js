@@ -228,15 +228,21 @@ function createPage(dataPatch) {
 // ---------- 同步静态检查 ----------
 
 check('1. WXML 五块标题齐全且顺序固定：身份 → 我的画像 → 我的卡册 → 设置 → 关于', () => {
-  const titles = [];
-  const titleRe = /<view class="section-title">([^<]+)<\/view>/g;
-  let match = titleRe.exec(profileWxml);
-  while (match) {
-    titles.push(match[1]);
-    match = titleRe.exec(profileWxml);
+  // M4 起块标题不再用 section-title，改为按文案与出现顺序校验，避免锁死 class 名。
+  const TITLES = ['身份', '我的画像', '我的卡册', '设置', '关于'];
+  const positions = TITLES.map((title) => profileWxml.indexOf(title));
+  positions.forEach((pos, index) => {
+    assert.ok(pos > -1, '缺少块标题：' + TITLES[index]);
+  });
+  for (let i = 1; i < positions.length; i += 1) {
+    assert.ok(positions[i] > positions[i - 1], '块顺序错误：' + TITLES[i] + ' 应在 ' + TITLES[i - 1] + ' 之后');
   }
-  assert.deepStrictEqual(titles, ['身份', '我的画像', '我的卡册', '设置', '关于']);
-  assert.strictEqual(countOf(profileWxml, 'class="section-title"'), 5, '不能多出第 6 块');
+  // 第 6 块防护：块编号只能是 01..05 且连续递增。
+  const blockNums = (profileWxml.match(/(?:PROFILE|PORTRAIT|ALBUM|SETTINGS|ABOUT)\s*\/\s*(\d+)/g) || []).map((token) => Number(token.replace(/\D+/g, '')));
+  assert.ok(blockNums.length <= 5, '不能多出第 6 块，实得块编号：' + blockNums.join(','));
+  for (let i = 1; i < blockNums.length; i += 1) {
+    assert.ok(blockNums[i] > blockNums[i - 1], '块编号顺序错乱：' + blockNums.join(','));
+  }
 });
 
 check('2. questionnaire 已注册 + bind:finish 绑定，privacy-consent 保留', () => {
@@ -421,8 +427,10 @@ check('9. 版本号：getAccountInfoSync 的 version；空值回落「开发版�
 });
 
 check('10. 关于块：客服 open-type="contact"；备案号仅 config 非空时 wx:if 渲染，不写死', () => {
-  assert.ok(profileWxml.indexOf('<button class="ghost-btn profile-contact-btn" open-type="contact">联系客服</button>') > -1, '客服按钮缺 open-type="contact"');
-  const aboutBlock = sliceBetween(profileWxml, '<view class="section-title">关于</view>', '<questionnaire');
+  // M4 起 class 名不再固定，按「带 open-type=contact 的客服按钮」校验。
+  assert.ok(/<button[^>]*open-type="contact"[^>]*>联系客服<\/button>/.test(profileWxml), '客服按钮缺 open-type="contact"');
+  const aboutAt = profileWxml.indexOf('ABOUT /');
+  const aboutBlock = aboutAt > -1 ? profileWxml.slice(aboutAt, profileWxml.indexOf('<questionnaire')) : profileWxml;
   assert.ok(aboutBlock.indexOf('wx:if="{{beianNumber}}"') > -1, '备案号行应由 beianNumber 条件渲染');
   assert.ok(aboutBlock.indexOf('versionLabel') > -1);
   assert.strictEqual(aboutBlock.indexOf('备案号：'), -1, '不许写死备案号');
@@ -441,7 +449,14 @@ check('11. 文案红线：无陪聊 / 陪伴 / AI 伴侣，无 emoji、无渐变
     });
     assert.ok(!EMOJI_RE.test(source), '出现 emoji');
   });
-  assert.strictEqual(profileWxss.indexOf('gradient'), -1, '不加渐变');
+  // 2026-11-20 手账质感：允许纸感肌理（条纹 / 排线 / 高光笔的透明收边 linear-gradient），
+  // 仍然禁止彩色渐变按钮 / 渐变底色——这是原先「不加渐变」红线要防的东西。
+  profileWxss.split('\n').forEach((line) => {
+    if (line.indexOf('gradient') === -1) return;
+    const textureOnly = /repeating-linear-gradient/.test(line)
+      || /linear-gradient\(180deg, rgba\(255, 253, 248, 0\)/.test(line);
+    assert.ok(textureOnly, '只允许纸感肌理渐变，不许渐变按钮/底色：' + line.trim());
+  });
 });
 
 check('12. 身份块逻辑逐行保留：登录 / 注册 / 编辑 / 退出 / 隐私授权 / 分享都在', () => {
@@ -474,14 +489,17 @@ check('14. 卡册块：数字行由 achievementLoaded 门控，主按钮 switchT
   assert.ok(block.indexOf('已解锁') > -1 && block.indexOf('项成就') > -1);
   assert.ok(block.indexOf('bindtap="handleOpenHistory"') > -1);
   assert.ok(block.indexOf('打开历史足迹') > -1);
-  assert.ok(block.indexOf('class="ghost-btn profile-inline-btn" bindtap="handleOpenHistory"') > -1, '卡册入口应是次级按钮，避免与身份块主按钮抢焦点');
+  // M4 起次级按钮类名统一为 m4-ghost；只要不是主按钮（m4-cta / primary-btn）即可。
+  const historyBtn = (block.match(/<button[^>]*handleOpenHistory[^>]*>/) || [''])[0] || block;
+  assert.ok(/ghost|m4-ghost/.test(historyBtn), '卡册入口应是次级按钮，避免与身份块主按钮抢焦点');
+  assert.ok(!/m4-cta|primary-btn/.test(historyBtn), '卡册入口不能用主按钮样式');
   assert.ok(profileJs.indexOf("wx.switchTab({ url: '/pages/history/history' })") > -1, '卡册入口必须 switchTab 到历史足迹');
   assert.ok(profileJs.indexOf('listMyAchievements()') > -1);
 });
 
 check('15. 设置块：定位 / 隐私 / 反馈 / 清除四行齐全，回填反馈页地址', () => {
   const block = sliceBetween(profileWxml, '<view class="section-title">设置</view>', '<view class="section-title">关于</view>');
-  ['定位权限', 'bindtap="handleOpenSetting"', '去设置', '隐私指引', 'bindtap="handleOpenPrivacyContract"', '查看隐私指引', '意见反馈', 'bindtap="handleOpenFeedback"', '清除本地数据', 'bindtap="handleClearLocalData"', 'profile-setting-value-{{locationStatus}}'].forEach((token) => {
+  ['定位权限', 'bindtap="handleOpenSetting"', '去设置', '隐私指引', 'bindtap="handleOpenPrivacyContract"', '查看隐私指引', '意见反馈', 'bindtap="handleOpenFeedback"', '清除本地数据', 'bindtap="handleClearLocalData"', 'pf-value-{{locationStatus}}'].forEach((token) => {
     assert.ok(block.indexOf(token) > -1, '设置块缺少：' + token);
   });
   assert.ok(profileJs.indexOf("wx.navigateTo({ url: '/pages/feedback/feedback' })") > -1);
@@ -490,16 +508,21 @@ check('15. 设置块：定位 / 隐私 / 反馈 / 清除四行齐全，回填反
 });
 
 check('16. WXSS：条形轨道 / 填充符合口径，卡片底与分隔线，长文本截断且无渐变', () => {
-  const cardRule = sliceBetween(profileWxss, '.profile-card {', '}');
-  assert.ok(cardRule.indexOf('background: #fffdf8;') > -1);
-  assert.ok(cardRule.indexOf('border: 1rpx solid #efe7da;') > -1);
-  const track = sliceBetween(profileWxss, '.profile-bar-track {', '}');
-  assert.ok(track.indexOf('background: #efe7da;') > -1, '条形轨道应为 #efe7da');
-  const fill = sliceBetween(profileWxss, '.profile-bar-fill {', '}');
-  assert.ok(fill.indexOf('background: #626247;') > -1, '条形填充应为 #626247');
+  // M4 起页面改用 --m4-* token（不再有 profile-card 卡片墙）；轨道用浅线色、填充用主墨色，允许 token 或等值 hex。
+  const track = sliceBetween(profileWxss, '.pf-bar-track {', '}');
+  assert.ok(/--m4-line-soft|#f4efe6|#efe7da|rgba\(36,\s*31,\s*25,\s*0\.08\)/.test(track), '条形轨道应为浅色轨道');
+  const fill = sliceBetween(profileWxss, '.pf-bar-fill {', '}');
+  assert.ok(/--m4-ink|#171310|#241f19/.test(fill), '条形填充应为主色');
   assert.ok(profileWxss.indexOf('text-overflow: ellipsis;') > -1, '长文本需要截断');
   assert.ok(profileWxss.indexOf('min-width: 0;') > -1, 'flex 长文本子项需要 min-width: 0');
-  assert.strictEqual(profileWxss.indexOf('gradient'), -1, '不加渐变');
+  // 2026-11-20 手账质感：允许纸感肌理（条纹 / 排线 / 高光笔的透明收边 linear-gradient），
+  // 仍然禁止彩色渐变按钮 / 渐变底色——这是原先「不加渐变」红线要防的东西。
+  profileWxss.split('\n').forEach((line) => {
+    if (line.indexOf('gradient') === -1) return;
+    const textureOnly = /repeating-linear-gradient/.test(line)
+      || /linear-gradient\(180deg, rgba\(255, 253, 248, 0\)/.test(line);
+    assert.ok(textureOnly, '只允许纸感肌理渐变，不许渐变按钮/底色：' + line.trim());
+  });
 });
 
 check('17. A 的 utils API 已落地且签名匹配（页面按契约 §1 消费）', () => {

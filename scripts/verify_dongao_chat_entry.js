@@ -254,13 +254,14 @@ check('⑥ record.wxss：浮标常量正确、追加在文件末尾、不与 sav
     assert.ok(recordWxss.indexOf(cls + ' {') > lastM2BlockAt, cls + ' 应追加在文件末尾');
   });
 
-  // 不侵占 M2 点位条检查区间（verify_dongao_walk.js 取 .dongao-spot-bar ~ .location-status-bar）。
-  const barAt = recordWxss.indexOf('.dongao-spot-bar {');
+  // 不侵占记录页基础区间（地图/地点 ~ 定位条；点位任务条已按真机反馈移除）。
+  const mapAt = recordWxss.indexOf('.record-map {');
+  const metaAt = recordWxss.indexOf('.record-meta {');
   const statusAt = recordWxss.indexOf('.location-status-bar {');
-  assert.ok(barAt > -1 && statusAt > barAt, 'M2 点位条区间锚点失效');
-  const m2Section = recordWxss.slice(barAt, statusAt);
-  assert.strictEqual(m2Section.indexOf('box-shadow'), -1, 'M2 点位条区间不应出现 box-shadow');
-  assert.strictEqual(m2Section.indexOf('record-chat'), -1, '浮标样式不应插进 M2 点位条区间');
+  assert.ok(mapAt > -1 && metaAt > mapAt && statusAt > metaAt, '记录页基础区间锚点失效');
+  const baseSection = recordWxss.slice(mapAt, statusAt);
+  assert.strictEqual(baseSection.indexOf('box-shadow'), -1, '记录页基础区间不应出现 box-shadow');
+  assert.strictEqual(baseSection.indexOf('record-chat'), -1, '浮标样式不应插进记录页基础区间');
 
   // 不遮保存栏：save-action-bar 高度 = 上下 padding 18/28rpx + 按钮 min-height 96rpx = 142rpx。
   const saveBarRule = cssRule('.save-action-bar');

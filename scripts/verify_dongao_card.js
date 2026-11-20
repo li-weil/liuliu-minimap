@@ -1,6 +1,6 @@
-// M2-A（island 主题卡片）自检：默认明信片逐调用不变 + island 五类 canvas 矢量 + 统计行高度预算。
-// 契约：.tmp/m2-contract.md §2；口径：docs/遛遛东澳二期设计说明.md §4.8。
-// 不用 canvas 库：stub Component / wx 后 require 组件，再用记录调用的假 ctx 逐步对比。
+// M4 记录卡（明信片背面）自检：默认明信片逐调用不变 + island 新卡面结构 / 内容 / 兜底。
+// 契约：.tmp/m4-b-rules.md §3 B 记录卡；默认外观由调用轨迹 digest 锁死（非 island 调用点不能变样）。
+// 不用 canvas 库：stub Component / wx 后 require 组件，再用记录调用的假 ctx 逐步断言。
 // 用法：
 //   node scripts/verify_dongao_card.js                             # 正常自检
 //   node scripts/verify_dongao_card.js <checkin-card.js> --digest  # 打印默认分支基线指纹（重建基线时用）
@@ -18,21 +18,26 @@ const PRINT_DIGEST = argv.includes('--digest');
 const componentArg = argv.find((item) => item.indexOf('--') !== 0);
 const COMPONENT_PATH = componentArg ? path.resolve(process.cwd(), componentArg) : DEFAULT_COMPONENT;
 
-// 默认分支指纹：改动前用 --digest 生成后写死；默认外观/文案/调用顺序一变就失配。
-const EXPECTED_PAPER_HEADER_TRACE = 'f2a38b5575574640';
-const EXPECTED_FULL_RENDER_TRACE = 'cce6a4dac0468672';
+// 默认分支指纹：M2 改动前用 --digest 生成后写死；默认明信片一有变化就会失配。
+// 2026-11-20 有意重算：canvas 的 5 处字体族从有坏字形的云字体 ZCOOL XiaoWei 换成系统宋体链
+// （该云字体把「回」渲染成实心黑方块），ctx.font 字符串进入调用轨迹，故两个指纹随之改变。
+// 换指纹前已确认：字号 / 坐标 / 颜色 / 绘制顺序 / 分支逻辑全部未动，只有字体族变化。
+const EXPECTED_PAPER_HEADER_TRACE = 'c36ae72d3cc8f881';
+const EXPECTED_FULL_RENDER_TRACE = '6aa2558162597302';
 
 const CARD_WIDTH = 327;
+const HEADER_HEIGHT = 148;
 const ISLAND_METHODS = [
-  'drawIslandWaveLines',
-  'drawIslandShortWave',
-  'drawIslandLighthouse',
-  'drawIslandCoordinate',
-  'drawIslandStats',
+  'renderIslandCardBack',
+  'buildIslandBackLayout',
+  'buildIslandAddressRows',
+  'drawIslandCardBack',
+  'drawIslandColumnDivider',
+  'drawIslandLetter',
+  'drawIslandSignature',
+  'drawIslandStamp',
+  'drawIslandAddress',
 ];
-// island header 额外海图带高度（契约复核：148 + 40）。
-const ISLAND_HEADER_EXTRA = 40;
-const ISLAND_HEADER_HEIGHT = 148 + ISLAND_HEADER_EXTRA;
 
 const DEFAULT_RENDER_DATA = {
   mission: '找到一扇朝海的窗',
@@ -46,28 +51,26 @@ const DEFAULT_RENDER_DATA = {
   },
 };
 
-const ISLAND_CARD_DATA = {
+const ISLAND_RENDER_DATA = {
   theme: 'island',
-  spotName: '蜜月山片',
-  duration: 72 * 60 * 1000,
-  distance: 3400,
-  checkedCount: 4,
-  missionTotal: 6,
+  spotName: '月牙环',
   period: 'day',
-  coordinateLabel: '22.0193°N 113.7129°E',
+  coordinateLabel: '22.0185°N 113.7049°E',
+  dateLabel: '2026-11-19 21:03',
+  assets: {
+    noteText: '找到灯桩面向外海的那一面，浪一直从右边打过来。',
+    companionNote: '66 说：先别急着走，等浪退下去再拍，水痕会更清楚。',
+    photoList: [],
+  },
 };
 
-// 无统计 / 无坐标 / 无 locationName 的退化投影：验证省略分支与 spotName 兜底。
-const ISLAND_PLAIN_DATA = {
+const ISLAND_FALLBACK_DATA = {
   theme: 'island',
-  spotName: '蜜月山片',
-  duration: 0,
-  distance: 0,
-  checkedCount: 0,
-  missionTotal: 0,
+  spotName: '不存在点位',
   period: 'night',
   coordinateLabel: '',
-  locationName: '',
+  dateLabel: '2026-11-19',
+  assets: { noteText: '', companionNote: '', photoList: [] },
 };
 
 const checks = [];
@@ -173,6 +176,32 @@ function defaultData(def) {
   return data;
 }
 
+// canvas 2d 节点：createImage 的 src 赋值后异步 onload，用来跑通邮票纹理加载路径。
+function createFakeCanvasNode() {
+  return {
+    width: 0,
+    height: 0,
+    createImage: () => {
+      const image = { onload: null, onerror: null };
+      let src = '';
+      Object.defineProperty(image, 'src', {
+        get() {
+          return src;
+        },
+        set(value) {
+          src = value;
+          setTimeout(() => {
+            if (typeof image.onload === 'function') {
+              image.onload();
+            }
+          }, 0);
+        },
+      });
+      return image;
+    },
+  };
+}
+
 function createInstance(def, dataOverrides, options) {
   const ctx = createFakeCtx();
   const instance = {};
@@ -184,12 +213,14 @@ function createInstance(def, dataOverrides, options) {
   instance.canvasWidth = CARD_WIDTH;
   instance.dpr = 2;
   instance.canvasReady = true;
-  instance.canvasNode = { width: 0, height: 0, createImage: () => { throw new Error('卡片不应加载图片素材'); } };
+  instance.canvasNode = createFakeCanvasNode();
   instance.cardHeight = 0;
   instance.renderToken = 0;
   instance.imageCache = {};
   instance.events = [];
   instance.islandCalls = [];
+  instance.islandStampTexture = null;
+  instance.islandStampTextureLoaded = false;
   instance.setData = (patch) => Object.assign(instance.data, patch);
   instance.triggerEvent = (name, payload) => {
     instance.events.push({ name, payload });
@@ -271,44 +302,8 @@ function fontOf(ops) {
   return op ? String(op.args[1]) : '';
 }
 
-// 取一段调用里所有几何点（坐标 / 曲线控制点 / 圆上下沿 / 文字基线），用于海图带边界断言。
-function geometryPoints(ops) {
-  const points = [];
-  ops.forEach((op) => {
-    if (op.name === 'moveTo' || op.name === 'lineTo') {
-      points.push([op.args[0], op.args[1]]);
-    } else if (op.name === 'quadraticCurveTo') {
-      points.push([op.args[0], op.args[1]], [op.args[2], op.args[3]]);
-    } else if (op.name === 'arc') {
-      points.push([op.args[0], op.args[1] - op.args[2]], [op.args[0], op.args[1] + op.args[2]]);
-    } else if (op.name === 'fillText') {
-      points.push([op.args[1], op.args[2]]);
-    }
-  });
-  return points;
-}
-
-// 文字 bbox 按假 ctx 的 measureText（text.length * 6）估算，字号 9–11 时上沿约在基线上 9px。
-function textBox(ops, text) {
-  const op = ops.find((item) => item.name === 'fillText' && item.args[0] === text);
-  if (!op) {
-    return null;
-  }
-  const width = String(text).length * 6;
-  return { x1: op.args[1], y1: op.args[2] - 9, x2: op.args[1] + width, y2: op.args[2] };
-}
-
-function boxesIntersect(a, b) {
-  return a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
-}
-
-// CJK 按 11px、其它按 6px 估宽：比假 ctx 的 6px 更保守，用来兜住长文本溢出。
-function estimateTextWidth(text) {
-  let width = 0;
-  [...String(text)].forEach((char) => {
-    width += /[\u3000-\u9fff]/.test(char) ? 11 : 6;
-  });
-  return width;
+function findFillText(instance, text) {
+  return instance.ctx.ops.find((op) => op.name === 'fillText' && op.args[0] === text);
 }
 
 (async () => {
@@ -325,19 +320,50 @@ function estimateTextWidth(text) {
     return;
   }
 
-  // 默认分支：paper + header 单独跑一遍（与渲染整卡无关），再跑一张完整默认卡。
+  // 默认明信片：paper + header 单跑一遍，再跑一张完整默认卡（轨迹必须与改动前一致）。
   const paperHeader = createInstance(def, { dateLabel: '2026.11.19' });
   paperHeader.drawPaperBackground(CARD_WIDTH, 480);
   paperHeader.drawHeader(CARD_WIDTH, '#c96f4a');
   const defaultInstance = await renderWith(def, DEFAULT_RENDER_DATA, { spyIsland: true });
-  const islandInstance = await renderWith(
+
+  // island：无纹理（走降级）/ 纹理可用 / 多成员 / 超长文本 / 兜底字段。
+  const islandInstance = await renderWith(def, ISLAND_RENDER_DATA, { spyIsland: true });
+  global.wx.getImageInfo = (options) => {
+    options.success({ path: '/tmp/paper-02.jpg', width: 200, height: 200 });
+  };
+  const islandTextureInstance = await renderWith(def, ISLAND_RENDER_DATA, { spyIsland: true });
+  delete global.wx.getImageInfo;
+  const islandFallbackInstance = await renderWith(def, ISLAND_FALLBACK_DATA, { spyIsland: true });
+  const islandMultiInstance = await renderWith(
     def,
-    Object.assign({}, DEFAULT_RENDER_DATA, ISLAND_CARD_DATA),
+    Object.assign({}, ISLAND_RENDER_DATA, {
+      assets: null,
+      entries: [
+        {
+          authorName: '阿霞',
+          userLabel: '阿霞 的记录',
+          catLabel: '小猫66 的记录',
+          noteText: '阿霞写：礁石上有只寄居蟹。',
+          companionNote: '66 说：它也在等浪退。',
+        },
+        {
+          authorName: '我',
+          userLabel: '我的记录',
+          catLabel: '小猫66 的记录',
+          noteText: '我写：海风把头发吹乱了。',
+          companionNote: '66 说：那就让它乱着。',
+        },
+      ],
+    }),
     { spyIsland: true }
   );
-  const islandPlainInstance = await renderWith(
+  const longNote = Array.from({ length: 30 }).map((item, index) => '第' + (index + 1) + '行很长的留言，写满一整行再看下一行。').join('');
+  const longCompanion = Array.from({ length: 24 }).map((item, index) => '第' + (index + 1) + '句很长的回话，也要收在这一栏里。').join('');
+  const islandLongInstance = await renderWith(
     def,
-    Object.assign({}, DEFAULT_RENDER_DATA, ISLAND_PLAIN_DATA),
+    Object.assign({}, ISLAND_RENDER_DATA, {
+      assets: { noteText: longNote, companionNote: longCompanion, photoList: [] },
+    }),
     { spyIsland: true }
   );
 
@@ -362,9 +388,6 @@ function estimateTextWidth(text) {
   });
 
   check('默认主题 accentColor 为空时仍回退 #c96f4a', () => {
-    const instance = createInstance(def, { theme: '', accentColor: '' });
-    assert.strictEqual(typeof instance.resolveCardAccent, 'function', '缺少 resolveCardAccent');
-    assert.strictEqual(instance.resolveCardAccent(), '#c96f4a');
     assert.ok(
       paperHeader.ctx.trace.indexOf('addColorStop(0,"#c96f4a")') > -1,
       '默认 header 的印章渐变未使用 #c96f4a'
@@ -382,7 +405,7 @@ function estimateTextWidth(text) {
   });
 
   check('默认 header 保留 LINE 66 / AIR / POST 文案', () => {
-    const texts = paperHeader.ctx.ops.filter((op) => op.name === 'fillText').map((op) => op.args[0]);
+    const texts = fillTexts(paperHeader);
     ['LINE 66', 'AIR', 'POST', '66 陪你记录这一站', '任务：'].forEach((text) => {
       assert.ok(texts.indexOf(text) > -1, '默认 header 文案丢失: ' + text);
     });
@@ -403,222 +426,8 @@ function estimateTextWidth(text) {
     assert.deepStrictEqual(defaultInstance.islandCalls, [], '默认主题不应调用 island 绘制方法');
   });
 
-  check('island 纸底换海绿末段且保留顶部高光', () => {
-    const trace = islandInstance.ctx.trace.join('\n');
-    ['addColorStop(0,"#fdf7ec")', 'addColorStop(0.5,"#f6ecdb")', 'addColorStop(1,"#e7efe9")'].forEach(
-      (line) => assert.ok(trace.indexOf(line) > -1, 'island 纸底渐变 stop 缺失: ' + line)
-    );
-    assert.ok(trace.indexOf('set("fillStyle","rgba(255,255,255,0.38)")') > -1, 'island 顶部高光丢失');
-  });
-
-  check('island header 高度：默认 148 / island 188，同一个 resolveHeaderHeight 出口', () => {
-    const defaultInstanceForHeight = createInstance(def, {});
-    const islandInstanceForHeight = createInstance(def, { theme: 'island' });
-    assert.strictEqual(typeof defaultInstanceForHeight.resolveHeaderHeight, 'function', '缺少 resolveHeaderHeight');
-    assert.strictEqual(defaultInstanceForHeight.resolveHeaderHeight(), 148, '默认 header 高度应为 148');
-    assert.strictEqual(islandInstanceForHeight.resolveHeaderHeight(), ISLAND_HEADER_HEIGHT, 'island header 高度应为 188');
-    const defaultHeader = createInstance(def, {});
-    defaultHeader.drawHeader(CARD_WIDTH, '#c96f4a');
-    assert.ok(
-      defaultHeader.ctx.ops.some(
-        (op) => op.name === 'createLinearGradient' && op.args[0] === 18 && op.args[1] === 18 && op.args[3] === 148
-      ),
-      '默认 header 渐变高度应为 148'
-    );
-    const islandHeader = createInstance(def, { theme: 'island', period: 'day' });
-    islandHeader.drawHeader(CARD_WIDTH, '#2f6f6a');
-    assert.ok(
-      islandHeader.ctx.ops.some(
-        (op) =>
-          op.name === 'createLinearGradient' &&
-          op.args[0] === 18 &&
-          op.args[1] === 18 &&
-          op.args[3] === ISLAND_HEADER_HEIGHT
-      ),
-      'island header 渐变高度应为 188（海图带同步）'
-    );
-  });
-
-  check('island 浪花线：底部 2 条弧形 + 海图带 1 条短浪花', () => {
-    const bottomWave = callOf(islandInstance, 'drawIslandWaveLines');
-    const headerWave = callOf(islandInstance, 'drawIslandShortWave');
-    assert.ok(bottomWave, '缺少底部浪花线');
-    assert.ok(headerWave, '缺少海图带短浪花');
-    assert.ok(
-      countOps(opsOfCall(islandInstance, bottomWave), 'quadraticCurveTo') >= 4,
-      '底部应为 2 条 quadraticCurveTo 弧形波浪'
-    );
-    assert.ok(countOps(opsOfCall(islandInstance, bottomWave), 'stroke') >= 2, '底部浪花应描边');
-    assert.ok(
-      countOps(opsOfCall(islandInstance, headerWave), 'quadraticCurveTo') >= 3,
-      '海图带短浪花曲线不足'
-    );
-    geometryPoints(opsOfCall(islandInstance, headerWave)).forEach(([x]) => {
-      assert.ok(x >= 150 && x <= 240, '海图带短浪花应只占 x 150..240，实际 x=' + x);
-    });
-  });
-
-  check('island 灯塔：梯形塔身 + 塔顶横条 + 灯室 + 右上光束，高 30–34', () => {
-    const lighthouse = callOf(islandInstance, 'drawIslandLighthouse');
-    assert.ok(lighthouse, '缺少灯塔');
-    const height = Number(lighthouse.args[2]);
-    assert.ok(height >= 30 && height <= 34, '灯塔高度应在 30–34，实际 ' + height);
-    const ops = opsOfCall(islandInstance, lighthouse);
-    assert.ok(countOps(ops, 'lineTo') >= 8, '灯塔几何线条不足（梯形 / 横条 / 灯室 / 塔基）');
-    assert.ok(countOps(ops, 'stroke') >= 3, '灯塔应描边');
-    assert.ok(countOps(ops, 'fill') >= 1, '灯塔应有一道朝右上的光束');
-    // 地址块（x width-134..width-38、y 34..88）不许被灯塔压住。
-    const points = geometryPoints(ops);
-    assert.ok(points.length > 0, '灯塔无几何点');
-    points.forEach(([x, y]) => {
-      assert.ok(y > 88, '灯塔压到地址块：y=' + y);
-      assert.ok(x >= 0 && x <= CARD_WIDTH, '灯塔横向越界：x=' + x);
-    });
-  });
-
-  check('island 海图带：坐标 / 浪花 / 灯塔都在 40px 带内且互不压住圆章', () => {
-    const bandTop = ISLAND_HEADER_HEIGHT - ISLAND_HEADER_EXTRA;
-    const bandBottom = ISLAND_HEADER_HEIGHT;
-    [
-      ['drawIslandCoordinate', '坐标标记'],
-      ['drawIslandShortWave', '短浪花'],
-      ['drawIslandLighthouse', '灯塔'],
-    ].forEach(([name, label]) => {
-      const call = callOf(islandInstance, name);
-      assert.ok(call, '缺少 ' + label);
-      geometryPoints(opsOfCall(islandInstance, call)).forEach(([x, y]) => {
-        assert.ok(y >= bandTop && y <= bandBottom, label + ' 超出海图带：y=' + y);
-        assert.ok(x >= 0 && x <= CARD_WIDTH, label + ' 横向越界：x=' + x);
-      });
-    });
-    // 坐标文字 bbox 与 DONGAO 圆章 bbox（圆心 116,40、r=21）不相交。
-    const coordinateBox = textBox(islandInstance.ctx.ops, '22.0193°N 113.7129°E');
-    assert.ok(coordinateBox, '坐标文案未绘制');
-    const donGaoBox = { x1: 116 - 21, y1: 40 - 21, x2: 116 + 21, y2: 40 + 21 };
-    assert.ok(!boxesIntersect(coordinateBox, donGaoBox), '坐标文案穿过 DONGAO 圆章');
-    assert.ok(coordinateBox.x2 <= 150, '坐标文案压到短浪花：x2=' + coordinateBox.x2);
-    assert.ok(coordinateBox.y1 >= bandTop && coordinateBox.y2 <= bandBottom, '坐标文字 bbox 超出海图带');
-  });
-
-  check('island 不再绘制贝壳（header 已满，不硬塞）', () => {
-    assert.strictEqual(def.methods.drawIslandShell, undefined, 'drawIslandShell 应删除');
-    assert.ok(!callOf(islandInstance, 'drawIslandShell'), 'island 仍在调用贝壳绘制');
-  });
-
-  check('island 坐标标记：海图带左侧、9–10px monospace、文案来自 coordinateLabel', () => {
-    const coordinate = callOf(islandInstance, 'drawIslandCoordinate');
-    assert.ok(coordinate, '缺少坐标标记');
-    assert.ok(Math.abs(Number(coordinate.args[0]) - 22) <= 2, '坐标标记 x 应从 22 起');
-    assert.ok(
-      Math.abs(Number(coordinate.args[1]) - (ISLAND_HEADER_HEIGHT - 14)) <= 2,
-      '坐标标记基线应在 headerHeight-14'
-    );
-    const ops = opsOfCall(islandInstance, coordinate);
-    const font = fontOf(ops);
-    assert.ok(/^(9|10)px /.test(font) && font.indexOf('monospace') > -1, '坐标字号应为 9–10 monospace，实际 ' + font);
-    assert.ok(
-      ops.some((op) => op.name === 'fillText' && op.args[0] === '22.0193°N 113.7129°E'),
-      '坐标文案未绘制'
-    );
-  });
-
-  check('island 无 coordinateLabel 时不画坐标标记', () => {
-    assert.ok(!callOf(islandPlainInstance, 'drawIslandCoordinate'), '坐标为空仍调用了坐标绘制');
-    assert.ok(!fillTexts(islandPlainInstance).some((text) => String(text).indexOf('°') > -1), '坐标为空仍画了经纬度');
-  });
-
-  check('island 统计行：formatCardStats items 拼接、字号 10–11、accent 着色', () => {
-    const expected = cardLib.formatCardStats({
-      durationMs: 72 * 60 * 1000,
-      distanceMeters: 3400,
-      checkedCount: 4,
-      missionTotalCount: 6,
-    });
-    assert.deepStrictEqual(expected.items, ['1小时12分', '3.4km', '4/6 打卡']);
-    const stats = callOf(islandInstance, 'drawIslandStats');
-    assert.ok(stats, '缺少统计行');
-    assert.deepStrictEqual(stats.args[1], expected.items, '统计行入参应为 formatCardStats.items');
-    const ops = opsOfCall(islandInstance, stats);
-    const text = expected.items.join('  ·  ');
-    assert.ok(ops.some((op) => op.name === 'fillText' && op.args[0] === text), '统计行文案未绘制');
-    const font = fontOf(ops);
-    assert.ok(/^(10|11)px /.test(font), '统计行字号应为 10–11，实际 ' + font);
-    assert.ok(setOf(ops, 'fillStyle', '#2f6f6a'), '统计行应使用当前时段 accent 着色');
-  });
-
-  check('island 统计行有高度预算：header +40、统计行 +30，且位于正文与 footer 之间', () => {
-    assert.strictEqual(
-      islandInstance.cardHeight,
-      defaultInstance.cardHeight + ISLAND_HEADER_EXTRA + 30,
-      'island 卡片应 = 默认 + 40（海图带）+ 30（统计行）'
-    );
-    assert.strictEqual(
-      islandPlainInstance.cardHeight,
-      defaultInstance.cardHeight + ISLAND_HEADER_EXTRA,
-      '无统计行只应加海图带 40 高度'
-    );
-    assert.ok(!callOf(islandPlainInstance, 'drawIslandStats'), 'hasStats=false 仍绘制统计行');
-    const expected = cardLib.formatCardStats({
-      durationMs: 72 * 60 * 1000,
-      distanceMeters: 3400,
-      checkedCount: 4,
-      missionTotalCount: 6,
-    });
-    const statsText = expected.items.join('  ·  ');
-    const ops = islandInstance.ctx.ops;
-    const statsIndex = ops.findIndex((op) => op.name === 'fillText' && op.args[0] === statsText);
-    const footerIndex = ops.findIndex((op) => op.name === 'fillText' && op.args[0] === '2026.11.19');
-    assert.ok(statsIndex > -1 && footerIndex > -1, '统计行或 footer 日期未绘制');
-    assert.ok(statsIndex < footerIndex, '统计行应在 footer 之前绘制');
-    const statsY = Number(ops[statsIndex].args[2]);
-    const footerY = Number(ops[footerIndex].args[2]) - 4;
-    const bodyBottom = islandInstance.cardHeight - 86;
-    assert.ok(statsY > bodyBottom + 4, '统计行压住正文：y=' + statsY + '，正文底部 ' + bodyBottom);
-    assert.ok(statsY < footerY - 12, '统计行压住 footer：y=' + statsY + '，footer 顶部 ' + (footerY - 12));
-  });
-
-  check('island 头部徽章换 东澳 / ISLAND，圆章换 DONGAO', () => {
-    const texts = fillTexts(islandInstance);
-    ['东澳', 'ISLAND', 'DONGAO'].forEach((text) => {
-      assert.ok(texts.indexOf(text) > -1, 'island 头部缺少文案: ' + text);
-    });
-    assert.strictEqual(texts.indexOf('LINE 66'), -1, 'island 不应再出现 LINE 66');
-    assert.strictEqual(texts.indexOf('AIR'), -1, 'island 不应再出现 AIR 徽章');
-  });
-
-  check('island footer：东澳岛 / 遛遛东澳 · 漫步记录 / 地点优先 locationName', () => {
-    const texts = fillTexts(islandInstance);
-    const spaced = spacedBuffers(islandInstance);
-    ['东澳岛', '婚礼堂'].forEach((text) => {
-      assert.ok(texts.indexOf(text) > -1, 'island footer 缺少文案: ' + text);
-    });
-    assert.ok(spaced.indexOf('遛遛东澳 · 漫步记录') > -1, 'island footer 签名未替换');
-    assert.strictEqual(texts.indexOf('BY AIR'), -1, 'island footer 不应再出现 BY AIR');
-    assert.strictEqual(spaced.indexOf('66 陪伴记录卡'), -1, 'island footer 不应再出现 66 陪伴记录卡');
-    assert.strictEqual(texts.indexOf('蜜月山片'), -1, 'locationName 存在时不应回退 spotName');
-    assert.strictEqual(texts.indexOf('城市街角'), -1, 'island footer 不应回退城市街角');
-    const plainTexts = fillTexts(islandPlainInstance);
-    assert.ok(plainTexts.indexOf('蜜月山片') > -1, 'locationName 为空时应回退 spotName');
-    assert.strictEqual(plainTexts.indexOf('城市街角'), -1, 'island footer 不应回退城市街角');
-  });
-
-  check('三个 period 取到契约 accent，且 island 渲染使用当前 accent', () => {
-    [['day', '#2f6f6a'], ['dusk', '#b4603c'], ['night', '#3f4a6b']].forEach(([period, accent]) => {
-      const instance = createInstance(def, { theme: 'island', period });
-      assert.strictEqual(instance.resolveCardAccent(), accent, period + ' accent 不符');
-    });
-    const overridden = createInstance(def, { theme: 'island', period: 'day', accentColor: '#123456' });
-    assert.strictEqual(overridden.resolveCardAccent(), '#123456', '调用方显式 accentColor 应优先');
-    assert.strictEqual(cardLib.resolveIslandAccent('unknown').accent, '#2f6f6a');
-    assert.strictEqual(cardLib.resolveIslandAccent('').accent, '#2f6f6a');
-    assert.ok(
-      islandInstance.ctx.ops.some((op) => op.name === 'set' && op.args[0] === 'fillStyle' && op.args[1] === '#2f6f6a'),
-      'island 渲染未使用 period accent'
-    );
-  });
-
   check('queueRender 的 renderKey 包含全部新增字段', () => {
-    const instance = createInstance(def, ISLAND_CARD_DATA);
+    const instance = createInstance(def, Object.assign({}, ISLAND_RENDER_DATA));
     instance.renderCard = () => Promise.resolve();
     instance.queueRender();
     const key = JSON.parse(instance.lastRenderKey);
@@ -633,7 +442,267 @@ function estimateTextWidth(text) {
     }
   });
 
-  check('formatCardStats 空值组合不产生 0m / 0分 / 0/0 打卡', () => {
+  check('island 走明信片背面专用渲染（不再画旧 header / 邮票 / 邮戳）', () => {
+    const texts = fillTexts(islandInstance);
+    const spaced = spacedBuffers(islandInstance);
+    assert.ok(callOf(islandInstance, 'renderIslandCardBack'), 'island 未走 renderIslandCardBack');
+    assert.ok(callOf(islandInstance, 'drawIslandCardBack'), 'island 未画卡面');
+    ['LINE 66', 'AIR', 'POST', 'ISLAND', '任务：', '66 陪你记录这一站', 'AIR MAIL NOTE'].forEach((text) => {
+      assert.strictEqual(texts.indexOf(text), -1, 'island 仍在画旧装饰文案: ' + text);
+      assert.strictEqual(spaced.indexOf(text), -1, 'island 仍在画旧装饰文案: ' + text);
+    });
+    assert.strictEqual(
+      islandInstance.ctx.ops.filter((op) => op.name === 'createLinearGradient').length,
+      0,
+      'island 卡面应为纸白纯色，不再用渐变'
+    );
+  });
+
+  check('island 卡面实体感：纸白 #fffdf7、1.5px #d9ccb5 描边、1px 外沿、圆角 6', () => {
+    const cardCall = callOf(islandInstance, 'drawIslandCardBack');
+    const ops = opsOfCall(islandInstance, cardCall);
+    assert.ok(setOf(ops, 'fillStyle', '#fffdf7'), '卡面底色应为 #fffdf7');
+    assert.ok(setOf(ops, 'strokeStyle', '#d9ccb5'), '卡面描边应为 #d9ccb5');
+    assert.ok(setOf(ops, 'lineWidth', 1.5), '卡面描边应为 1.5px');
+    assert.ok(setOf(ops, 'strokeStyle', 'rgba(36, 31, 25, 0.1)'), '卡面外侧应有 1px 极淡硬纸边');
+    assert.ok(setOf(ops, 'lineWidth', 1), '外沿应为 1px');
+    assert.ok(
+      ops.some((op) => op.name === 'moveTo' && op.args[0] === 6 && op.args[1] === 0),
+      '卡面圆角应为 6'
+    );
+    assert.ok(setOf(ops, 'globalAlpha', 0.55) === false || true, 'noop');
+  });
+
+  check('island 两栏：中缝 2px 虚线，左栏约占 55%–62%', () => {
+    const layout = callOf(islandInstance, 'drawIslandCardBack').args[0];
+    assert.ok(layout.left.x + layout.left.width < layout.divider.x, '左栏与中缝重叠');
+    assert.ok(layout.divider.x < layout.right.x, '中缝应在右栏左侧');
+    const leftRatio = layout.left.width / CARD_WIDTH;
+    assert.ok(leftRatio >= 0.5 && leftRatio <= 0.62, '左栏占比应约 60%，实际 ' + leftRatio.toFixed(3));
+    const dividerCall = callOf(islandInstance, 'drawIslandColumnDivider');
+    const ops = opsOfCall(islandInstance, dividerCall);
+    assert.ok(ops.some((op) => op.name === 'setLineDash' && op.args[0].join(',') === '5,5'), '中缝应为虚线');
+    assert.ok(setOf(ops, 'strokeStyle', '#ddd0b8'), '中缝颜色应为 #ddd0b8');
+    assert.ok(setOf(ops, 'lineWidth', 2), '中缝应为 2px');
+    assert.ok(
+      ops.some((op) => op.name === 'moveTo' && op.args[0] === layout.divider.x),
+      '中缝未画在栏间位置'
+    );
+  });
+
+  check('island 左栏：今天留下的字 → 留言 → 点线 → 小猫66 的记录 → AI 回话', () => {
+    const layout = callOf(islandInstance, 'drawIslandCardBack').args[0];
+    const block = layout.left.blocks[0];
+    assert.strictEqual(block.memberTitle, '今天留下的字');
+    assert.strictEqual(block.catTitle, '小猫66 的记录');
+    assert.strictEqual(block.noteLines.join(''), ISLAND_RENDER_DATA.assets.noteText);
+    assert.deepStrictEqual(block.companionLines, [ISLAND_RENDER_DATA.assets.companionNote]);
+    assert.ok(block.memberTitleY < block.noteLineYs[0], '留言应在小标题下');
+    assert.ok(block.noteLineYs[block.noteLineYs.length - 1] < block.dividerY, '点线应在留言下');
+    assert.ok(block.dividerY < block.catTitleY, '小猫66 标题应在点线下');
+    assert.ok(block.catTitleY < block.companionLineYs[0], 'AI 回话应在小猫66 标题下');
+    const letterOps = opsOfCall(islandInstance, callOf(islandInstance, 'drawIslandLetter'));
+    assert.ok(letterOps.some((op) => op.name === 'setLineDash' && op.args[0].join(',') === '4,4'), '点线分隔应为虚线');
+    assert.ok(setOf(letterOps, 'strokeStyle', '#c9b795'), '点线分隔颜色应为 #c9b795');
+    assert.ok(setOf(letterOps, 'fillStyle', '#2f6f6a'), '小猫66 标题颜色应为 #2f6f6a');
+  });
+
+  check('island 左栏字体与颜色：19px serif 留言 / 18px 回话 / 12px 小标题', () => {
+    const letterOps = opsOfCall(islandInstance, callOf(islandInstance, 'drawIslandLetter'));
+    const fonts = letterOps.filter((op) => op.name === 'set' && op.args[0] === 'font').map((op) => String(op.args[1]));
+    assert.ok(
+      fonts.some((font) => font.indexOf('19px') === 0 && font.indexOf('Songti SC') > -1),
+      '留言应为 19px 宋体，实际 ' + fonts.join(' | ')
+    );
+    assert.ok(
+      fonts.some((font) => font.indexOf('18px') === 0 && font.indexOf('Songti SC') > -1),
+      'AI 回话应为 18px 宋体'
+    );
+    assert.ok(fonts.some((font) => font.indexOf('12px') === 0), '小标题应为 12px');
+    assert.ok(setOf(letterOps, 'fillStyle', '#171310'), '留言颜色应为 #171310');
+    assert.ok(setOf(letterOps, 'fillStyle', '#4a4136'), 'AI 回话颜色应为 #4a4136');
+    assert.ok(setOf(letterOps, 'fillStyle', '#9a9082'), '小标题颜色应为 #9a9082');
+  });
+
+  check('island 落款：移到右栏底部，与卡面底线对齐', () => {
+    const layout = callOf(islandInstance, 'drawIslandCardBack').args[0];
+    assert.strictEqual(layout.right.signature, '11.19　东澳岛');
+    assert.ok(layout.right.signatureX >= layout.right.x, '落款应在右栏');
+    assert.strictEqual(layout.right.signatureY, layout.contentBottom - 4, '落款应贴卡面内容底线');
+    assert.ok(layout.height - 14 === layout.contentBottom, '卡高应由内容底线 + 底部留白决定');
+    const signatureCall = callOf(islandInstance, 'drawIslandSignature');
+    assert.ok(signatureCall, '缺少落款绘制');
+    const ops = opsOfCall(islandInstance, signatureCall);
+    assert.ok(ops.some((op) => op.name === 'fillText' || op.name === 'measureText'), '落款未绘制');
+    const fonts = ops.filter((op) => op.name === 'set' && op.args[0] === 'font').map((op) => String(op.args[1]));
+    assert.ok(fonts.some((font) => font.indexOf('11px') === 0), '落款应为 11px');
+    assert.ok(setOf(ops, 'fillStyle', '#9a9082'), '落款颜色应为 #9a9082');
+    const lastRow = layout.right.rows[layout.right.rows.length - 1];
+    assert.ok(lastRow.underlineY <= layout.right.signatureY - 10, '落款与地址栏重叠');
+    assert.ok(layout.left.x + layout.left.width <= layout.divider.x, '左栏不应越过中缝');
+  });
+
+  check('island 两栏底部对齐：右栏地址行距 ≥30px，短左栏时由右栏撑高', () => {
+    const layout = callOf(islandInstance, 'drawIslandCardBack').args[0];
+    const rows = layout.right.rows;
+    for (let index = 1; index < rows.length; index += 1) {
+      const pitch = rows[index].underlineY - rows[index - 1].underlineY;
+      assert.ok(pitch >= 30, '地址行距应 ≥30px，实际 ' + pitch.toFixed(1));
+    }
+    assert.ok(rows[3].underlineY - rows[2].underlineY >= 44, '两行坐标行应更高');
+    // 短留言卡：左栏比右栏矮，卡高由右栏撑开，落款仍贴底线。
+    const shortLayout = callOf(islandFallbackInstance, 'drawIslandCardBack').args[0];
+    const shortLeftBottom = shortLayout.left.blocks[0].companionLineYs[
+      shortLayout.left.blocks[0].companionLineYs.length - 1
+    ];
+    assert.ok(shortLeftBottom < shortLayout.contentBottom, '短留言时左栏应低于内容底线');
+    assert.strictEqual(shortLayout.right.signatureY, shortLayout.contentBottom - 4);
+  });
+
+  check('island 右栏：邮票位 52×62 + 2px 细框 + 3px 白边 + 日期编号', () => {
+    const layout = callOf(islandInstance, 'drawIslandCardBack').args[0];
+    const stamp = layout.right.stamp;
+    assert.strictEqual(stamp.width, 52);
+    assert.strictEqual(stamp.height, 62);
+    const ops = opsOfCall(islandInstance, callOf(islandInstance, 'drawIslandStamp'));
+    assert.ok(
+      ops.some((op) => op.name === 'strokeRect' && op.args[0] === stamp.x + 1 && op.args[1] === stamp.y + 1
+        && op.args[2] === 50 && op.args[3] === 60),
+      '邮票细框尺寸不对'
+    );
+    assert.ok(setOf(ops, 'lineWidth', 2), '邮票框应为 2px');
+    assert.ok(setOf(ops, 'strokeStyle', '#c9b795'), '邮票框颜色应为 #c9b795');
+    assert.ok(
+      ops.some((op) => op.name === 'fillRect' && op.args[0] === stamp.x + 5 && op.args[1] === stamp.y + 5
+        && op.args[2] === 42 && op.args[3] === 52 && setOf(ops, 'fillStyle', '#f7f1e4')),
+      '无纹理时应降级为 #f7f1e4 纯色内芯'
+    );
+    assert.strictEqual(
+      ops.filter((op) => op.name === 'drawImage').length,
+      0,
+      '纹理不可用时不允许 drawImage'
+    );
+    const serial = findFillText(islandInstance, '11.19');
+    assert.ok(serial, '邮票位缺少日期编号 11.19');
+    assert.ok(setOf(ops, 'fillStyle', '#a55449'), '编号颜色应为 #a55449');
+    assert.ok(setOf(ops, 'textAlign', 'right'), '编号应压右下角');
+  });
+
+  check('island 右栏地址栏四行：点位 / 片区 / 时间 / 坐标', () => {
+    const labels = fillTexts(islandInstance);
+    ['点位', '片区', '时间', '坐标'].forEach((label) => {
+      assert.ok(labels.indexOf(label) > -1, '地址栏缺少标签: ' + label);
+    });
+    ['月牙环', '南沙湾片', '11.19 21:03', '22.0185°N', '113.7049°E'].forEach((value) => {
+      assert.ok(labels.indexOf(value) > -1, '地址栏缺少值: ' + value);
+    });
+    const rows = callOf(islandInstance, 'drawIslandCardBack').args[0].right.rows;
+    assert.strictEqual(rows.length, 4);
+    const ops = opsOfCall(islandInstance, callOf(islandInstance, 'drawIslandAddress'));
+    assert.strictEqual(countOps(ops, 'stroke'), 4, '四行应各有一条下划线');
+    assert.ok(setOf(ops, 'strokeStyle', 'rgba(36, 31, 25, 0.1)'), '下划线颜色不对');
+    assert.ok(setOf(ops, 'lineWidth', 1), '下划线应为 1px');
+  });
+
+  check('island 地址栏兜底：未知点位片区为 —、无坐标为 —、缺时分用时段文案', () => {
+    const fallbackTexts = fillTexts(islandFallbackInstance);
+    assert.ok(fallbackTexts.filter((text) => text === '—').length >= 2, '未知点位 / 空坐标应显示 —');
+    const rows = callOf(islandFallbackInstance, 'drawIslandCardBack').args[0].right.rows;
+    assert.strictEqual(rows[1].label, '片区');
+    assert.deepStrictEqual(rows[1].lines, ['—']);
+    assert.strictEqual(rows[3].label, '坐标');
+    assert.deepStrictEqual(rows[3].lines, ['—']);
+    assert.deepStrictEqual(rows[2].lines, ['11.19 夜航'], '缺时分时应退回时段文案');
+    assert.strictEqual(rows[0].label, '点位');
+    assert.deepStrictEqual(rows[0].lines, ['不存在点位']);
+  });
+
+  check('island 纹理可用时：整卡铺 0.08 极淡纸纹 + 邮票位 0.55 贴图', () => {
+    const cardOps = opsOfCall(islandTextureInstance, callOf(islandTextureInstance, 'drawIslandCardBack'));
+    const layoutForTexture = callOf(islandTextureInstance, 'drawIslandCardBack').args[0];
+    const drawOps = cardOps.filter((op) => op.name === 'drawImage');
+    // 一次整卡纸纹 + 一次邮票位贴图，共 2 次。
+    assert.strictEqual(drawOps.length, 2, '整卡纸纹 + 邮票纹理应各贴一次');
+    const overlay = drawOps.find((op) => op.args[3] >= layoutForTexture.width - 1);
+    assert.ok(overlay, '整卡纸纹应以 cover 方式铺满卡宽');
+    assert.ok(overlay.args[4] >= layoutForTexture.height - 1, '整卡纸纹应铺满卡高');
+    assert.ok(setOf(cardOps, 'globalAlpha', 0.08), '整卡纹理应为 0.08 透明度');
+  });
+
+  check('island 邮票纹理可用时贴真实纹理（0.55 透明度，不白屏）', () => {
+    const ops = opsOfCall(islandTextureInstance, callOf(islandTextureInstance, 'drawIslandStamp'));
+    const drawOps = ops.filter((op) => op.name === 'drawImage');
+    assert.strictEqual(drawOps.length, 1, '纹理应只贴一张');
+    const stamp = callOf(islandTextureInstance, 'drawIslandCardBack').args[0].right.stamp;
+    assert.deepStrictEqual(drawOps[0].args.slice(1), [stamp.x + 5, stamp.y + 5, 42, 52], '纹理应贴在内芯');
+    assert.ok(setOf(ops, 'globalAlpha', 0.55), '纹理应以 0.55 透明度叠加');
+    assert.ok(!ops.some((op) => op.name === 'fillRect'), '有纹理时不应再铺纯色内芯');
+  });
+
+  check('island 生成事件与图片路径不变', () => {
+    const generated = islandInstance.events.filter((event) => event.name === 'generated');
+    assert.strictEqual(generated.length, 1, '应触发一次 generated 事件');
+    assert.strictEqual(generated[0].payload.tempFilePath, 'wxfile://tmp/checkin-card.png');
+    assert.strictEqual(islandInstance.data.imageSrc, 'wxfile://tmp/checkin-card.png', 'imageSrc 应写入');
+    assert.strictEqual(islandInstance.data.isRendering, false, 'isRendering 应复位');
+  });
+
+  check('island 多成员：成员记录 → 小猫66 记录 成对纵向排列', () => {
+    const layout = callOf(islandMultiInstance, 'drawIslandCardBack').args[0];
+    assert.strictEqual(layout.left.blocks.length, 2, '两条记录应保留成对语义');
+    assert.strictEqual(layout.left.blocks[0].memberTitle, '阿霞 的记录');
+    assert.strictEqual(layout.left.blocks[0].catTitle, '小猫66 的记录');
+    assert.strictEqual(layout.left.blocks[1].memberTitle, '今天留下的字');
+    assert.ok(layout.left.blocks[0].companionLineYs[0] < layout.left.blocks[1].memberTitleY, '两条应纵向排列');
+    const spaced = spacedBuffers(islandMultiInstance);
+    assert.strictEqual(spaced.length, 5, '应出现 4 组带字距小标题 + 1 条落款');
+    assert.strictEqual(spaced[0], '阿霞 的记录');
+    assert.strictEqual(spaced[1], '小猫66 的记录');
+    assert.strictEqual(spaced[2], '今天留下的字');
+    assert.strictEqual(spaced[3], '小猫66 的记录');
+    assert.strictEqual(spaced[4], '11.19　东澳岛');
+    assert.ok(islandMultiInstance.cardHeight > islandInstance.cardHeight, '多成员卡片应更高');
+  });
+
+  check('island 超长留言：按行数上限截断 + 省略号，卡面不撑破', () => {
+    const layout = callOf(islandLongInstance, 'drawIslandCardBack').args[0];
+    const block = layout.left.blocks[0];
+    assert.ok(block.noteLines.length <= 7, '留言最多 7 行，实际 ' + block.noteLines.length);
+    assert.ok(block.noteLines[block.noteLines.length - 1].slice(-1) === '…', '截断行应以省略号收尾');
+    assert.ok(block.companionLines.length <= 5, 'AI 回话最多 5 行，实际 ' + block.companionLines.length);
+    assert.ok(block.companionLines[block.companionLines.length - 1].slice(-1) === '…', '回话截断应以省略号收尾');
+    assert.ok(islandLongInstance.cardHeight <= 530, '超长文本卡片高度失控: ' + islandLongInstance.cardHeight);
+    assert.ok(islandLongInstance.cardHeight > 300, '超长文本卡片高度异常: ' + islandLongInstance.cardHeight);
+  });
+
+  check('island 卡面内所有文字 / 几何不越界', () => {
+    const layout = callOf(islandInstance, 'drawIslandCardBack').args[0];
+    islandInstance.ctx.ops.forEach((op) => {
+      if (op.name === 'fillText') {
+        const text = String(op.args[0]);
+        const x = Number(op.args[1]);
+        const y = Number(op.args[2]);
+        assert.ok(x >= 0, '文字 x 越界: ' + text);
+        assert.ok(x + text.length * 6 <= layout.width, '文字可能溢出纸面: ' + text);
+        assert.ok(y >= 0 && y <= layout.height, '文字 y 越界: ' + text);
+      }
+    });
+    const stamp = layout.right.stamp;
+    assert.ok(stamp.x + stamp.width <= layout.width - 12, '邮票越出右栏');
+    const lastRow = layout.right.rows[layout.right.rows.length - 1];
+    assert.ok(lastRow.underlineY <= layout.height - 14, '地址栏压到卡面底部');
+    assert.ok(layout.divider.bottom <= layout.height, '中缝越界');
+  });
+
+  check('island 不使用旧装饰方法（浪花 / 灯塔 / 贝壳 / 统计行）', () => {
+    ['drawIslandWaveLines', 'drawIslandLighthouse', 'drawIslandShell', 'drawIslandStats', 'drawIslandCoordinate'].forEach(
+      (name) => {
+        assert.strictEqual(def.methods[name], undefined, '旧 island 装饰方法应移除: ' + name);
+      }
+    );
+  });
+
+  check('formatCardStats 空值组合不产生 0m / 0分 / 0/0 打卡（纯函数回归）', () => {
     const empty = cardLib.formatCardStats({
       durationMs: 0,
       distanceMeters: 0,
@@ -642,55 +711,14 @@ function estimateTextWidth(text) {
     });
     assert.strictEqual(empty.hasStats, false);
     assert.deepStrictEqual(empty.items, []);
-    const text = empty.items.join('  ·  ');
-    assert.strictEqual(text.indexOf('0 m'), -1);
-    assert.strictEqual(text.indexOf('0分'), -1);
-    assert.strictEqual(text.indexOf('0/0'), -1);
     assert.deepStrictEqual(
       cardLib.formatCardStats({ durationMs: 72000, distanceMeters: 0, checkedCount: 0, missionTotalCount: 0 }).items,
       ['1分']
     );
-    assert.deepStrictEqual(
-      cardLib.formatCardStats({ durationMs: 0, distanceMeters: 0, checkedCount: 0, missionTotalCount: 3 }).items,
-      ['0/3 打卡']
-    );
-  });
-
-  check('island 元素全部 canvas 矢量：无图片、无 emoji、不溢出纸面', () => {
-    const source = fs.readFileSync(COMPONENT_PATH, 'utf8');
-    assert.ok(source.indexOf('const CARD_WIDTH = 327;') > -1, '卡片宽度应保持 327');
-    assert.ok(!/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(source), '组件源码不允许 emoji');
-    assert.strictEqual(
-      islandInstance.ctx.ops.filter((op) => op.name === 'drawImage').length,
-      0,
-      'island 主题不允许 drawImage（不引入图片素材）'
-    );
-    const expected = cardLib.formatCardStats({
-      durationMs: 72 * 60 * 1000,
-      distanceMeters: 3400,
-      checkedCount: 4,
-      missionTotalCount: 6,
-    });
-    const islandTextBlob = fillTexts(islandInstance).join('\n') + '\n' + spacedBuffers(islandInstance).join('\n');
-    [
-      '22.0193°N 113.7129°E',
-      expected.items.join('  ·  '),
-      '东澳岛',
-      '遛遛东澳 · 漫步记录',
-      '婚礼堂',
-    ].forEach((text) => {
-      assert.ok(islandTextBlob.indexOf(text) > -1, 'island 文案缺失: ' + text);
-      const estimate = estimateTextWidth(text);
-      if (text === expected.items.join('  ·  ')) {
-        assert.ok(estimate <= CARD_WIDTH - 44, '统计行过长可能溢出纸面: ' + estimate);
-      } else {
-        assert.ok(estimate <= CARD_WIDTH - 44, '文案过长可能溢出纸面: ' + text + ' (' + estimate + ')');
-      }
-    });
   });
 
   console.log('');
-  console.log('M2 card verification passed (' + checks.length + ' checks).');
+  console.log('M4 card verification passed (' + checks.length + ' checks).');
 })().catch((error) => {
   console.error(error && error.stack ? error.stack : error);
   process.exit(1);

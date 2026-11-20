@@ -1076,3 +1076,710 @@
   display: block;
   margin-bottom: 14rpx;
 }
+
+/* ============================================================
+   M4 · B 骨架（摄影杂志）+ 手账明信片
+   覆盖文件上半部分的历史样式；放在最后以取得同选择器的层叠优先级。
+   ============================================================ */
+
+.dongao-page {
+  background: transparent;
+  padding-bottom: 48rpx;
+}
+
+/* ---------- 首屏 hero：满幅摄影 ---------- */
+.hero-media { position: relative; height: 520rpx; overflow: hidden; }
+.hero-media-img { width: 100%; height: 100%; display: block; }
+.hero-media-scrim {
+  position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+  background: linear-gradient(180deg, rgba(23,19,16,0.34) 0%, rgba(23,19,16,0.02) 42%, rgba(23,19,16,0.52) 100%);
+}
+.hero-media-topline {
+  position: absolute; left: 40rpx; right: 40rpx; top: 28rpx;
+  display: flex; justify-content: space-between;
+  font-size: 18rpx; letter-spacing: 4rpx; color: #fff;
+}
+.hero-media-place { position: absolute; left: 40rpx; bottom: 28rpx; }
+.hero-media-place-t { font-family: var(--m4-serif); font-size: 30rpx; color: #fff; letter-spacing: 3rpx; }
+.hero-media-place-c { margin-top: 8rpx; font-size: 18rpx; color: rgba(255,255,255,0.78); letter-spacing: 2rpx; }
+
+.hero-body { padding: 40rpx 40rpx 0; }
+.hero-kicker {
+  font-size: 18rpx;
+  letter-spacing: 5rpx;
+  color: var(--m4-ink-3);
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  display: block;
+  align-self: flex-start;
+}
+.hero-title {
+  margin-top: 20rpx;
+  font-family: var(--m4-serif);
+  font-size: 60rpx; line-height: 1.42;
+  color: var(--m4-ink); letter-spacing: 1rpx; font-weight: 400;
+}
+.hero-title-l2 { display: block; padding-left: 68rpx; color: var(--m4-sea); }
+.hero-sub { margin-top: 26rpx; font-size: 24rpx; line-height: 1.92; color: var(--m4-ink-2); }
+
+/* 主行动按钮：黑底直角 */
+.big-start-btn {
+  margin: 40rpx 0 0;
+  background: var(--m4-ink); color: #fffefb;
+  border-radius: var(--m4-r-btn);
+  padding: 28rpx 30rpx;
+  display: flex; flex-wrap: wrap; align-items: center;
+  box-shadow: none; min-height: 0; line-height: 1.3;
+}
+.big-start-main { font-size: 29rpx; letter-spacing: 2rpx; font-weight: 500; }
+.big-start-sub { margin-top: 10rpx; font-size: 19rpx; color: #a49c91; letter-spacing: 1rpx; width: 100%; }
+.big-start-arrow { margin-left: auto; font-size: 30rpx; color: #fffefb; flex-shrink: 0; }
+.big-start-btn-busy { opacity: 0.72; }
+.big-start-btn-press { transform: scale(0.985); opacity: 0.92; }
+
+.preview-link {
+  margin-top: 26rpx; font-size: 22rpx; color: var(--m4-ink-2); text-align: left;
+  border-bottom: 1rpx solid var(--m4-ink); display: inline-block; padding-bottom: 4rpx;
+}
+.hero-note { margin-top: 30rpx; font-size: 20rpx; line-height: 1.8; color: var(--m4-ink-3); }
+
+/* ---------- 任务卡：手账明信片 ---------- */
+.mission-card {
+  background: var(--m4-paper);
+  border: 1rpx solid #e6ddcd;
+  border-radius: var(--m4-r-card);
+  box-shadow: 0 2rpx 4rpx rgba(36,31,25,0.05), 0 16rpx 32rpx rgba(36,31,25,0.09);
+  padding: 20rpx 20rpx 24rpx;
+  min-height: 0;
+}
+.card-eyebrow { display: flex; align-items: center; gap: 12rpx; }
+.card-eyebrow-text { font-size: 18rpx; letter-spacing: 4rpx; color: var(--m4-seal); }
+.badge-preview {
+  font-size: 16rpx; letter-spacing: 2rpx; color: var(--m4-ink-2);
+  border: 1rpx solid var(--m4-line); border-radius: 2rpx; padding: 2rpx 8rpx;
+}
+.spot-name {
+  margin-top: 12rpx;
+  font-family: var(--m4-serif);
+  font-size: 44rpx; line-height: 1.3;
+  color: var(--m4-ink); letter-spacing: 2rpx; font-weight: 600;
+}
+.card-reason { margin-top: 10rpx; font-size: 21rpx; line-height: 1.7; color: var(--m4-ink-3); }
+.spot-distance { font-size: 24rpx; color: var(--m4-ink-2); }
+.spot-nav { font-size: 22rpx; color: var(--m4-sea); }
+
+.mission-body {
+  margin-top: 24rpx; padding-top: 22rpx;
+  border-top: 2rpx dashed var(--m4-line-post);
+}
+.mission-label { font-size: 18rpx; letter-spacing: 4rpx; color: var(--m4-ink-3); }
+.mission-text {
+  margin-top: 14rpx;
+  font-family: var(--m4-serif);
+  font-size: 32rpx; line-height: 1.86;
+  color: var(--m4-ink); letter-spacing: 1rpx;
+}
+.mission-info {
+  margin-top: 22rpx; padding: 20rpx 22rpx;
+  background: var(--m4-paper-deep);
+  border-radius: 2rpx; border-left: 4rpx solid var(--m4-line-post);
+}
+.mission-info-label { font-size: 18rpx; letter-spacing: 4rpx; color: var(--m4-ink-3); }
+.mission-info-text { margin-top: 10rpx; font-size: 22rpx; line-height: 1.75; color: var(--m4-ink-2); }
+.mission-safety { margin-top: 14rpx; }
+.mission-safety-label { font-size: 18rpx; letter-spacing: 4rpx; color: var(--m4-seal); }
+.mission-safety-text { margin-top: 8rpx; font-size: 21rpx; line-height: 1.7; color: var(--m4-seal); }
+
+.mission-post-meta {
+  margin-top: 26rpx; padding-top: 18rpx;
+  border-top: 1rpx solid var(--m4-line-soft);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.m4-stamp-img { width: 100%; height: 100%; display: block; opacity: 0.55; }
+.mission-post-coord { font-size: 19rpx; color: var(--m4-ink-3); letter-spacing: 1rpx; }
+
+.start-btn {
+  margin-top: 26rpx;
+  background: var(--m4-ink); color: #fffefb;
+  border-radius: var(--m4-r-btn); padding: 26rpx;
+  display: flex; flex-direction: column; align-items: center;
+  box-shadow: none;
+}
+.start-main { font-size: 29rpx; letter-spacing: 3rpx; }
+.start-sub { margin-top: 8rpx; font-size: 19rpx; color: #a49c91; letter-spacing: 1rpx; }
+.start-btn-press { transform: scale(0.985); opacity: 0.92; }
+
+.mission-card-foot {
+  margin-top: 22rpx;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.swipe-hint { font-size: 19rpx; color: var(--m4-ink-3); letter-spacing: 1rpx; }
+.history-count { font-size: 19rpx; color: var(--m4-ink-3); font-variant-numeric: tabular-nums; }
+
+/* 生成中 */
+.generation-progress-panel { background: var(--m4-paper-deep); border-radius: 2rpx; border-left: 4rpx solid var(--m4-line-post); }
+.generation-progress-track { background: rgba(36,31,25,0.1); border-radius: 0; height: 2rpx; }
+.generation-progress-fill { background: var(--m4-ink); border-radius: 0; height: 2rpx; }
+.generation-title { font-family: var(--m4-serif); font-size: 34rpx; letter-spacing: 1rpx; }
+.mission-body-empty .mission-text { font-size: 28rpx; color: var(--m4-ink-3); }
+
+/* 预览浮层：细线 + 纸白 */
+.overlay-card, .preview-card {
+  background: var(--m4-paper);
+  border-radius: var(--m4-r-card);
+  border: 1rpx solid #e6ddcd;
+  box-shadow: 0 20rpx 48rpx rgba(36,31,25,0.18);
+}
+.preview-area-name, .preview-spot-name { font-family: var(--m4-serif); }
+.choose-btn, .choose-cancel { border-radius: var(--m4-r-btn); }
+
+/* 预览浮层内部：片区/点位列表改细线纸卡 */
+.preview-area {
+  background: var(--m4-paper);
+  border: 1rpx solid #e6ddcd;
+  border-radius: var(--m4-r-card);
+  box-shadow: none;
+}
+.preview-area-name { font-family: var(--m4-serif); font-size: 28rpx; color: var(--m4-ink); }
+.preview-area-count { font-size: 19rpx; color: var(--m4-ink-3); }
+.preview-close {
+  font-size: 20rpx;
+  color: var(--m4-ink-2);
+  border: 1rpx solid var(--m4-line);
+  border-radius: 2rpx;
+  padding: 8rpx 18rpx;
+  background: none;
+}
+.preview-title { font-family: var(--m4-serif); font-size: 38rpx; color: var(--m4-ink); }
+.preview-hint { font-size: 21rpx; line-height: 1.75; color: var(--m4-ink-2); }
+.preview-spot {
+  border-bottom: 1rpx solid var(--m4-line-soft);
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.preview-spot-name { font-family: var(--m4-serif); font-size: 28rpx; color: var(--m4-ink); }
+.preview-spot-meta { font-size: 19rpx; color: var(--m4-ink-3); }
+.preview-back { font-size: 21rpx; color: var(--m4-sea); }
+.overlay-mask { background: rgba(23,19,16,0.5); }
+
+.preview-back {
+  border: 1rpx solid var(--m4-line);
+  border-radius: 2rpx;
+  padding: 16rpx 0;
+  background: none;
+}
+
+.mission-safety {
+  margin-top: 18rpx;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.mission-safety-label { color: var(--m4-seal); }
+.mission-safety-text { color: var(--m4-seal); }
+.mission-info { box-shadow: none; }
+
+.hero-note {
+  background: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* ============================================================
+   手账简约化（2026-11-20）：首屏去杂志感
+   删英文 eyebrow / 拆掉两行大标题 / 删 44 字解释句
+   ============================================================ */
+.dongao-page {
+  padding-left: 40rpx;
+  padding-right: 40rpx;
+}
+.dongao-hero {
+  padding-top: 32rpx;
+}
+
+/* 首屏照片：手账明信片式，不是满版杂志图 */
+.dongao-hero .hero-media {
+  position: relative;
+  border-radius: 28rpx;
+  overflow: hidden;
+  box-shadow: 0 10rpx 30rpx rgba(74, 58, 32, 0.13);
+}
+.dongao-hero .hero-media-place {
+  left: 32rpx;
+  right: 32rpx;
+  bottom: 26rpx;
+}
+.dongao-hero .hero-media-place-t {
+  font-family: var(--m4-serif);
+  font-size: 26rpx;
+  letter-spacing: 2rpx;
+}
+.dongao-hero .hero-media-place-c {
+  margin-top: 6rpx;
+  font-size: 19rpx;
+  letter-spacing: 1rpx;
+  opacity: 0.72;
+}
+
+/* 一行手写标题 */
+.dongao-hero .hero-body {
+  padding: 52rpx 8rpx 0;
+}
+.dongao-hero .hero-title {
+  font-family: var(--m4-hand);
+  font-size: 60rpx;
+  line-height: 1.35;
+  color: var(--m4-ink);
+  letter-spacing: 2rpx;
+}
+.dongao-hero .hero-title-l2 {
+  padding-left: 0;
+  color: var(--m4-ink);
+}
+.dongao-hero .hero-kicker {
+  margin-top: 18rpx;
+  padding: 0;
+  font-size: 22rpx;
+  line-height: 1.7;
+  color: var(--m4-ink-3);
+  border: 0;
+  background: transparent;
+}
+
+/* 主行动：一个就够 */
+.dongao-hero .big-start-btn {
+  margin-top: 56rpx;
+  height: 112rpx;
+  border-radius: 24rpx;
+  background-color: #35564f;
+  background-image: none;
+  color: #fffdf8;
+  box-shadow: 0 8rpx 20rpx rgba(53, 86, 79, 0.24);
+}
+.dongao-hero .big-start-main {
+  font-size: 31rpx;
+  letter-spacing: 2rpx;
+}
+.dongao-hero .big-start-sub {
+  margin-top: 6rpx;
+  font-size: 20rpx;
+  opacity: 0.68;
+}
+.dongao-hero .preview-link {
+  margin-top: 28rpx;
+  padding: 0;
+  text-align: left;
+  font-size: 22rpx;
+  color: var(--m4-ink-3);
+  border: 0;
+  background: transparent;
+}
+
+/* 主按钮竖排居中（覆盖 M4 的 row 布局） */
+.dongao-hero .big-start-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 32rpx;
+}
+.dongao-hero .big-start-btn .big-start-main {
+  width: auto;
+  flex: none;
+  text-align: center;
+}
+.dongao-hero .big-start-btn .big-start-sub {
+  width: auto;
+  flex: none;
+  margin-top: 8rpx;
+  text-align: center;
+}
+.dongao-hero .hero-kicker {
+  font-size: 21rpx;
+  color: var(--m4-ink-3);
+  letter-spacing: 1rpx;
+}
+
+/* 换内容气泡：删掉副说明后，按钮只剩一行，居中收口 */
+.dongao-page .choose-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 36rpx 24rpx;
+  text-align: center;
+}
+.dongao-page .choose-label {
+  text-align: center;
+}
+
+/* 上岛前预览：删掉说明句后，片区列表上移 */
+.dongao-page .preview-body {
+  padding-top: 20rpx;
+}
+
+/* ============================================================
+   手账封面（2026-11-20）：拍立得 + 和纸胶带 + 日期邮戳 + 高光笔标题
+   首屏从「杂志图 + 大字」改成「一张贴在纸上的照片」。
+   ============================================================ */
+.dongao-hero {
+  padding-top: 40rpx;
+}
+.hero-polaroid {
+  margin: 0 10rpx;
+}
+.dongao-hero .hero-media {
+  position: relative;
+  height: 500rpx;
+  border-radius: 2rpx;
+  overflow: hidden;
+  box-shadow: none;
+}
+.dongao-hero .hero-media-scrim {
+  background: linear-gradient(180deg, rgba(23, 19, 16, 0.16) 0%, rgba(23, 19, 16, 0) 32%, rgba(23, 19, 16, 0.14) 100%);
+}
+.hero-cap-t {
+  font-family: var(--m4-hand);
+  font-size: 30rpx;
+  line-height: 1.2;
+  color: var(--m4-ink);
+  letter-spacing: 1rpx;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hero-cap-c {
+  font-family: var(--m4-serif);
+  font-size: 17rpx;
+  line-height: 1.2;
+  color: var(--m4-ink-3);
+  letter-spacing: 1rpx;
+  white-space: nowrap;
+}
+/* 邮戳压在照片右下角，别压到落款 */
+.hero-stamp {
+  right: 10rpx;
+  top: 16rpx;
+}
+
+/* 标题：手写 + 高光笔，旁边一枚小朱印当落款 */
+.hero-title-row {
+  display: flex;
+  align-items: center;
+  gap: 22rpx;
+}
+.dongao-hero .hero-title {
+  margin-top: 0;
+  font-family: var(--m4-hand);
+  font-size: 64rpx;
+  line-height: 1.4;
+  padding: 0 6rpx;
+  letter-spacing: 2rpx;
+}
+.dongao-hero .hero-title-row .j-seal {
+  margin-top: 10rpx;
+}
+
+/* 「不在岛上？」：手账里的一行铅笔字，不是按钮 */
+.dongao-hero .preview-link {
+  position: relative;
+  margin-top: 34rpx;
+  padding-bottom: 6rpx;
+  font-size: 22rpx;
+  color: var(--m4-ink-2);
+}
+.dongao-hero .preview-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 8rpx;
+  bottom: 2rpx;
+  height: 0;
+  border-top: 2rpx dashed rgba(201, 183, 149, 0.95);
+}
+
+/* 主按钮：压印纸感的深绿票根 */
+.dongao-hero .big-start-btn {
+  box-shadow:
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.16),
+    inset 0 -3rpx 0 rgba(0, 0, 0, 0.14),
+    0 10rpx 22rpx rgba(53, 86, 79, 0.2);
+}
+
+/* 首屏以下：任务卡台面加一层纸纹，和首屏是同一张纸 */
+.mission-shell .mission-card {
+  background-color: var(--m4-paper);
+  background-image: var(--j-paper-card);
+  background-size: 320rpx 320rpx;
+  background-repeat: repeat;
+}
+
+/* ============================================================
+   浮层也当手账纸：换内容 / 岛外预览
+   ============================================================ */
+.choose-card,
+.preview-card {
+  position: relative;
+  padding-top: 44rpx;
+  background-color: var(--m4-paper);
+  background-image: var(--j-paper-card);
+  background-size: 320rpx 320rpx;
+  background-repeat: repeat;
+  border-radius: 16rpx;
+  border: 1rpx solid rgba(126, 111, 89, 0.22);
+  box-shadow:
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.9),
+    0 2rpx 4rpx rgba(36, 31, 25, 0.06),
+    0 22rpx 46rpx rgba(36, 31, 25, 0.18);
+}
+.choose-title {
+  font-family: var(--m4-hand);
+  font-size: 38rpx;
+  font-weight: 400;
+  letter-spacing: 1rpx;
+}
+.choose-btn {
+  background-color: var(--m4-paper-deep);
+  background-image: var(--j-paper-note);
+  background-size: 320rpx 320rpx;
+  border-radius: 10rpx;
+  box-shadow: inset 0 0 0 1rpx rgba(126, 111, 89, 0.2);
+}
+.choose-label {
+  font-family: var(--m4-serif);
+  font-weight: 600;
+  letter-spacing: 1rpx;
+}
+.choose-cancel {
+  margin-top: 22rpx;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border-top: 2rpx dashed rgba(201, 183, 149, 0.8);
+  color: var(--m4-ink-2);
+}
+.preview-title {
+  font-family: var(--m4-hand);
+  font-size: 40rpx;
+  font-weight: 400;
+}
+.preview-close {
+  border-radius: 2rpx;
+  background: transparent;
+  border: 1rpx solid var(--m4-line);
+}
+.preview-area {
+  background-color: var(--m4-paper-deep);
+  background-image: var(--j-paper-note);
+  background-size: 320rpx 320rpx;
+  border-radius: 8rpx;
+  box-shadow: inset 0 0 0 1rpx rgba(126, 111, 89, 0.18);
+}
+.preview-area-name {
+  font-weight: 600;
+}
+.preview-spot {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  border-bottom: 2rpx dashed rgba(201, 183, 149, 0.55);
+}
+.preview-spot + .preview-spot {
+  margin-top: 0;
+}
+
+/* 任务卡：照片用一条胶带贴上去 */
+.mission-tape {
+  left: 26rpx;
+  top: 18rpx;
+  width: 132rpx;
+  height: 40rpx;
+  transform: rotate(-4deg);
+  opacity: 0.92;
+}
+
+/* 落款改两行，右边留给邮戳 */
+.hero-cap-copy {
+  display: flex;
+  flex-direction: column;
+}
+.hero-cap-c {
+  margin-top: 2rpx;
+  font-size: 16rpx;
+  opacity: 0.9;
+}
+/* 邮戳压在白边上，红章落在纸上才看得见 */
+.hero-stamp {
+  width: 104rpx;
+  height: 104rpx;
+  right: 2rpx;
+  top: auto;
+  bottom: 0;
+  padding: 6rpx;
+  border-width: 2rpx;
+}
+.hero-stamp .j-stamp-main {
+  font-size: 30rpx;
+}
+.hero-stamp .j-stamp-sub {
+  margin-top: 3rpx;
+  font-size: 11rpx;
+  letter-spacing: 1rpx;
+}
+/* 首屏页脚：给它一个页码，像一本翻开的册子 */
+.hero-pageno {
+  margin-top: 40rpx;
+  font-family: var(--m4-hand);
+  font-size: 20rpx;
+  line-height: 1.4;
+  letter-spacing: 2rpx;
+  color: var(--m4-ink-3);
+  text-align: right;
+}
+
+/* ============================================================
+   海风贴纸（2026-11-20）：首屏页脚 + 任务卡空白处
+   ============================================================ */
+.hero-foot {
+  margin-top: 40rpx;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.hero-foot-deco {
+  position: relative;
+  width: 230rpx;
+  height: 128rpx;
+  flex-shrink: 0;
+}
+.hero-foot-gull {
+  position: absolute;
+  right: 6rpx;
+  top: 0;
+  width: 92rpx;
+  height: 92rpx;
+  opacity: 0.7;
+  transform: rotate(-4deg);
+}
+.hero-foot-wave {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 210rpx;
+  height: 92rpx;
+  opacity: 0.5;
+}
+.hero-pageno {
+  margin-top: 0;
+}
+.mission-shell .mission-deco {
+  position: absolute;
+  left: 40rpx;
+  bottom: 152rpx;
+  width: 96rpx;
+  height: 96rpx;
+  opacity: 0.58;
+  transform: rotate(-8deg);
+  pointer-events: none;
+  z-index: 2;
+}
+/* ============================================================
+   任务卡收紧（2026-11-20）：任务卡 + 提示 + 安全提醒同屏
+   问题：A2 明信片的卡片内部空转 —— 正文给邮戳留 112rpx、卡脚 padding 34rpx、
+        正文 flex:1 + min-height:300rpx 居中，一个字不多的任务也被撑到一屏；
+        提示/安全提醒因此被压到折叠区，卡外「开始这次漫步」还因为
+        width:50% + margin:36rpx 0 0 靠左。
+   做法：照片 420->400rpx（保留明信片观感）；邮戳移到照片右下角，正文不再
+        留白、按内容高度收口；卡内/卡下间距收到 16-32rpx；开始按钮满宽居中、
+        单行排版。只改本页（.mission-shell 只被 dongao.wxml 使用），不动
+        styles/m4.wxss 的全局口径。
+   ============================================================ */
+.mission-shell .mission-card { padding: 16rpx 16rpx 18rpx; }
+
+.mission-shell .mission-photo { height: 400rpx; }
+
+.mission-shell .mission-card-top { padding: 26rpx 32rpx 0; }
+.mission-shell .spot-name { margin-top: 2rpx; font-size: 40rpx; line-height: 1.3; }
+.mission-shell .mission-card-meta { margin-top: 8rpx; font-size: 22rpx; line-height: 1.45; }
+
+.mission-shell .mission-body {
+  flex: none;
+  min-height: 0;
+  justify-content: flex-start;
+  padding: 22rpx 32rpx 26rpx;
+}
+.mission-shell .mission-text { margin-top: 10rpx; font-size: 28rpx; line-height: 1.72; }
+
+/* 邮戳压照片右下角：照片 400rpx，章 112rpx，底边离照片边 8rpx。
+   章原本只靠 40% 朱红描边压在纸面上，压到亮色照片上会看不清，
+   所以补一层很淡的纸白底 + 加深描边/日期。 */
+.mission-shell .mission-postmark {
+  top: 296rpx;
+  right: 16rpx;
+  bottom: auto;
+  width: 112rpx;
+  height: 112rpx;
+  padding: 6rpx;
+  border-width: 3rpx;
+  border-color: rgba(176, 87, 74, 0.7);
+  background-color: rgba(255, 253, 248, 0.9);
+}
+.mission-shell .mission-postmark .m4-postmark-in {
+  font-size: 24rpx;
+  letter-spacing: 0.5rpx;
+  color: rgba(176, 87, 74, 0.95);
+  border-color: rgba(176, 87, 74, 0.5);
+}
+
+.mission-shell .mission-card-foot {
+  margin-top: 0;
+  padding: 2rpx 32rpx 16rpx;
+}
+
+/* 开始按钮：满宽 + 左右 auto 居中；主副文案压成一行，按钮不再撑高 */
+.mission-shell .start-btn {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  margin: 22rpx auto 0;
+  padding: 0 28rpx;
+  box-sizing: border-box;
+  flex-direction: row;
+  height: 92rpx;
+  min-height: 92rpx;
+}
+.mission-shell .start-btn .start-main { font-size: 30rpx; }
+.mission-shell .start-btn .start-sub { margin-top: 0; margin-left: 14rpx; font-size: 22rpx; }
+
+.mission-shell .mission-notes { margin-top: 18rpx; padding-top: 16rpx; }
+.mission-shell .mission-notes-row { font-size: 22rpx; line-height: 1.65; }
+.mission-shell .mission-notes-row + .mission-notes-row { margin-top: 8rpx; }
+
+/* 卡下「换个片区看看」：从按钮级高度收成一行文字链接 */
+.mission-shell .card-extra { margin-top: 10rpx; }
+.mission-shell .card-extra .preview-link {
+  min-height: 0;
+  margin-top: 0;
+  padding: 6rpx 10rpx;
+  font-size: 22rpx;
+  text-align: center;
+  border-bottom: 1rpx dashed rgba(201, 183, 149, 0.95);
+}
+
+/* 卡片正文收紧后卡内已无空白处：贝壳贴纸改贴照片左下角 */
+.mission-shell .mission-deco {
+  left: 18rpx;
+  top: 324rpx;
+  bottom: auto;
+  width: 64rpx;
+  height: 64rpx;
+  opacity: 0.7;
+}
+
+.dongao-page { padding-bottom: 32rpx; }

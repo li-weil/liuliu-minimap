@@ -1,55 +1,85 @@
 <view class="page-shell achievement-detail-page">
-  <view wx:if="{{loading}}" class="empty-copy">正在整理这枚成就...</view>
+  <view wx:if="{{loading}}" class="m4-empty">正在整理这枚成就...</view>
 
-  <view wx:elif="{{achievement}}" class="detail-shell">
-    <view class="detail-hero">
+  <view wx:elif="{{achievement}}" class="ach-sheet j-paper j-lift">
+    <view class="j-tape ach-tape"></view>
+    <!-- 档案抬头：编号 + 细线 -->
+    <view class="ach-ribbon">
+      <text class="m4-eyebrow">ACHIEVEMENT · 成就档案</text>
+      <text wx:if="{{achievement.sort}}" class="m4-eyebrow ach-ribbon-no">NO. {{achievement.sort}}</text>
+    </view>
+
+    <!-- 标本位：徽章图 + 标本标签 -->
+    <view class="ach-specimen">
+      <view wx:if="{{achievement.sort}}" class="j-stamp ach-stamp {{achievement.unlocked ? '' : 'ach-stamp-off'}}">
+        <view class="j-stamp-in">
+          <view class="j-stamp-main">{{achievement.sort}}</view>
+          <view class="j-stamp-sub">{{achievement.unlocked ? '已归档' : '待归档'}}</view>
+        </view>
+      </view>
       <image
         wx:if="{{achievement.asset}}"
-        class="detail-badge-image"
+        class="ach-badge-image"
         src="{{achievement.asset}}"
         mode="aspectFit"
         lazy-load="true"
         binderror="handleImageError"
       />
-      <view wx:else class="detail-badge-image detail-badge-placeholder">
-        <view class="detail-badge-placeholder-glyph">{{achievement.progressLabel}}</view>
+      <view wx:else class="ach-badge-image ach-badge-placeholder">
+        <view class="ach-badge-placeholder-glyph">{{achievement.progressLabel}}</view>
+      </view>
+      <view class="m4-caption ach-specimen-cap">{{achievement.progressLabel}} · {{achievement.unlocked ? '已归档' : '待归档'}}</view>
+    </view>
+
+    <!-- 标题区：serif 标题 + 细线分区 -->
+    <view class="ach-title-row">
+      <view class="m4-h1 ach-title">{{achievement.title}}</view>
+      <view class="m4-pill {{achievement.unlocked ? 'm4-pill-sea' : ''}}">
+        {{achievement.unlocked ? '已获得' : '进行中'}}
+      </view>
+    </view>
+    <view class="m4-body ach-desc">{{achievement.description}}</view>
+
+    <view class="ach-meta">
+      <view class="ach-meta-item">
+        <view class="ach-meta-k m4-caption">已完成</view>
+        <view class="ach-meta-v">{{achievement.progressValueLabel}}</view>
+      </view>
+      <view class="ach-meta-item">
+        <view class="ach-meta-k m4-caption">目标</view>
+        <view class="ach-meta-v">{{achievement.targetValueLabel}}</view>
       </view>
     </view>
 
-    <view class="detail-copy">
-      <view class="detail-title-row">
-        <view class="detail-title">{{achievement.title}}</view>
-        <view class="detail-status {{achievement.unlocked ? 'detail-status-on' : ''}}">
-          {{achievement.unlocked ? '已获得' : '进行中'}}
-        </view>
-      </view>
-      <view class="detail-desc">{{achievement.description}}</view>
-      <view class="detail-meta">
-        <view class="detail-meta-item">已完成：<text class="detail-meta-strong">{{achievement.progressValueLabel}}</text></view>
-        <view class="detail-meta-item">目标：<text class="detail-meta-strong">{{achievement.targetValueLabel}}</text></view>
-      </view>
-      <view wx:if="{{achievement.unlockedAtLabel}}" class="detail-time">{{achievement.unlockedAtLabel}} 获得该成就</view>
-      <view wx:else class="detail-time">继续完成这项挑战，就会点亮这枚勋章</view>
-    </view>
+    <view wx:if="{{achievement.unlockedAtLabel}}" class="m4-caption ach-time">{{achievement.unlockedAtLabel}} 获得该成就</view>
+    <view wx:else class="m4-caption ach-time">继续完成这项挑战，就会点亮这枚勋章</view>
 
-    <view class="detail-progress-board">
-      <view class="detail-progress-title">达成路径</view>
-      <view class="detail-progress-track">
-        <view wx:for="{{achievement.milestones}}" wx:key="index" class="detail-progress-node">
-          <view class="detail-progress-badge {{item.reached ? 'detail-progress-badge-on' : ''}} {{item.current ? 'detail-progress-badge-current' : ''}}">
-            <image wx:if="{{achievement.asset}}" class="detail-progress-image" src="{{achievement.asset}}" mode="aspectFit" lazy-load="true" />
-            <view wx:else class="detail-progress-glyph">{{achievement.progressLabel}}</view>
+    <view class="j-stitch ach-rule"></view>
+
+    <!-- 达成路径：档案刻度，保留原解锁 / 当前状态判定 -->
+    <view class="ach-progress">
+      <view class="m4-eyebrow">达成路径</view>
+      <view class="ach-progress-track">
+        <view wx:for="{{achievement.milestones}}" wx:key="index" class="ach-progress-node">
+          <view class="ach-node-mark {{item.reached ? 'ach-node-mark-on' : ''}} {{item.current ? 'ach-node-mark-current' : ''}}">
+            <image wx:if="{{achievement.asset}}" class="ach-node-image" src="{{achievement.asset}}" mode="aspectFit" lazy-load="true" />
+            <view wx:else class="ach-node-glyph">{{achievement.progressLabel}}</view>
           </view>
-          <view class="detail-progress-label">{{item.label}}</view>
+          <view class="ach-node-label">{{item.label}}</view>
         </view>
       </view>
     </view>
 
-    <view class="detail-actions">
-      <button class="ghost-btn detail-action-btn" bindtap="handleSetFeatured">
+    <view class="j-stitch ach-rule"></view>
+
+    <view class="ach-actions">
+      <button class="ach-feature-btn" bindtap="handleSetFeatured">
         {{featuredAchievementId === achievement.id ? '当前展示中' : '设为展示成就'}}
       </button>
-      <button class="primary-btn detail-action-btn" open-type="share">分享成就</button>
+      <button class="m4-cta ach-share-btn" open-type="share">
+        <text class="m4-cta-main">分享成就</text>
+        <text class="m4-cta-arrow">→</text>
+      </button>
     </view>
   </view>
 </view>

@@ -1,173 +1,220 @@
-<view class="page-shell profile-page">
-  <!-- 1. 身份：原有登录 / 恢复登录 / 注册 / 编辑 / 退出逻辑逐行保留，只换外层容器。 -->
-  <view class="profile-card profile-card-identity">
-    <view class="profile-card-head">
-      <view class="profile-kicker">个人足迹册</view>
-      <view class="section-title">身份</view>
-      <view class="section-subtitle">{{user ? '头像和昵称会用于足迹保存与同行漫步。' : '登录后可以保存足迹、恢复成就和继续进行中的漫步。'}}</view>
+  <view class="pf-pagehead j-pagehead">
+    <view class="pf-page-title m4-hand">我的</view>
+    <view class="j-pagehead-meta">
+      <image class="pf-page-deco" src="/assets/stickers/sun.png" mode="aspectFit"></image>
+      <text class="pf-page-no">P.04</text>
     </view>
+  </view>
+<!-- 手账简约版我的页：5 块固定顺序（身份 / 我的画像 / 我的卡册 / 设置 / 关于）。
+     section-title 是 verify_dongao_profile_page.js 的锚点：类名与「我的画像 / 我的卡册 / 设置 / 关于」四个标题文本不要改；
+     登录 / 注册 / 编辑 / 退出 / 隐私授权等绑定与 M5 逻辑保持一致。 -->
+<view class="profile-page">
 
-    <view wx:if="{{checkingAccount && !user}}" class="profile-skeleton-block">
-      <view class="profile-skeleton-avatar"></view>
-      <view class="profile-skeleton-copy">
-        <view class="profile-skeleton-line profile-skeleton-line-main"></view>
-        <view class="profile-skeleton-line"></view>
+  <!-- 1. 身份：登录 / 恢复登录 / 注册 / 编辑 / 退出逻辑逐行保留，只删说明文字。 -->
+  <view class="pf-block pf-block-first">
+    <view class="pf-head">
+      <view class="j-sec-head">
+        <text class="j-sec-no">01</text>
+        <view class="section-title">身份</view>
       </view>
     </view>
 
-    <view wx:elif="{{user && pageMode === 'view'}}" class="profile-view-block">
-      <view class="profile-cover-row">
-        <image wx:if="{{user.avatarUrl}}" src="{{user.avatarUrl}}" class="profile-avatar" mode="aspectFill" />
-        <view wx:else class="profile-avatar profile-avatar-fallback">66</view>
-        <view class="profile-summary-copy">
-          <view class="profile-summary-label">当前用户</view>
-          <view class="profile-summary-name">{{user.nickName}}</view>
-          <view class="profile-summary-desc">足迹册、成就和同行身份都会记录在这个账户下。</view>
+    <view wx:if="{{checkingAccount && !user}}" class="pf-skeleton">
+      <view class="pf-skeleton-avatar"></view>
+      <view class="pf-skeleton-copy">
+        <view class="pf-skeleton-line pf-skeleton-line-main"></view>
+        <view class="pf-skeleton-line"></view>
+      </view>
+    </view>
+
+    <view wx:elif="{{user && pageMode === 'view'}}">
+      <view class="pf-identity-row">
+        <view class="pf-avatar-frame">
+          <image wx:if="{{user.avatarUrl}}" src="{{user.avatarUrl}}" class="pf-avatar" mode="aspectFill" />
+          <view wx:else class="pf-avatar pf-avatar-fallback">66</view>
+          <view class="j-tape pf-avatar-tape"></view>
+        </view>
+        <view class="pf-identity-copy">
+          <view class="pf-name">{{user.nickName}}</view>
         </view>
       </view>
 
-      <view class="profile-action-stack">
-        <button class="primary-btn profile-action-btn" bindtap="startEditingProfile">修改资料</button>
-        <button class="ghost-btn profile-action-btn profile-logout-btn" bindtap="handleLogout">退出登录</button>
+      <view class="pf-actions">
+        <button class="m4-cta pf-cta-btn" bindtap="startEditingProfile">修改资料</button>
+        <button class="m4-ghost pf-ghost-btn" bindtap="handleLogout">退出登录</button>
       </view>
     </view>
 
-    <view wx:else class="profile-edit-block">
-      <view wx:if="{{pageMode === 'login'}}" class="profile-status-panel">
-        <view class="profile-status-title">欢迎回来</view>
-        <view class="profile-status-desc">这本足迹册认得你，点一次登录就能继续上次的漫步。</view>
+    <view wx:else>
+      <view wx:if="{{pageMode === 'login'}}" class="pf-note j-paper-note j-ruled">
+        <view class="pf-note-title">欢迎回来</view>
+        <view class="pf-note-desc">点一次登录就能接着上次的漫步</view>
       </view>
 
-      <view wx:if="{{pageMode !== 'login'}}" class="profile-cover-row profile-setup-row">
-        <button class="profile-avatar-picker" open-type="chooseAvatar" bindchooseavatar="handleChooseAvatar">
-          <image wx:if="{{draftAvatarUrl || (user && user.avatarUrl)}}" src="{{draftAvatarUrl || user.avatarUrl}}" class="profile-avatar profile-avatar-image" mode="aspectFill" />
-          <view wx:else class="profile-avatar profile-avatar-fallback">{{user ? '改' : '选'}}</view>
-        </button>
-        <view class="profile-summary-copy profile-form-block">
-          <view class="profile-summary-label">昵称</view>
-          <input class="profile-nickname-input" type="nickname" placeholder="写下你的名字" value="{{draftNickName}}" bindinput="handleNickNameInput" />
-          <view wx:if="{{profileInlineError}}" class="profile-inline-error">{{profileInlineError}}</view>
-          <view wx:else class="profile-input-tip">{{pageMode === 'edit' ? '换一个此刻更喜欢的称呼。' : '让这本足迹册，从你的名字开始。'}}</view>
+      <view wx:if="{{pageMode !== 'login'}}" class="pf-identity-row">
+        <view class="pf-avatar-frame">
+          <button class="pf-avatar-picker" open-type="chooseAvatar" bindchooseavatar="handleChooseAvatar">
+            <image wx:if="{{draftAvatarUrl || (user && user.avatarUrl)}}" src="{{draftAvatarUrl || user.avatarUrl}}" class="pf-avatar pf-avatar-image" mode="aspectFill" />
+            <view wx:else class="pf-avatar pf-avatar-fallback">{{user ? '改' : '选'}}</view>
+          </button>
+          <view class="j-tape pf-avatar-tape"></view>
+        </view>
+        <view class="pf-identity-copy">
+          <view class="pf-eyebrow-sm">昵称</view>
+          <input class="pf-nickname" type="nickname" placeholder="写下你的名字" value="{{draftNickName}}" bindinput="handleNickNameInput" />
+          <view wx:if="{{profileInlineError}}" class="pf-inline-error">{{profileInlineError}}</view>
         </view>
       </view>
 
-      <view class="profile-action-row">
-        <button wx:if="{{pageMode === 'login'}}" class="primary-btn profile-action-btn" bindtap="handleQuickLogin" loading="{{syncing}}" disabled="{{syncing || checkingAccount}}">恢复登录</button>
-        <button wx:if="{{pageMode === 'register'}}" class="primary-btn profile-action-btn" bindtap="handleRegister" loading="{{syncing}}" disabled="{{syncing}}">开启我的足迹册</button>
-        <button wx:if="{{pageMode === 'edit'}}" class="primary-btn profile-action-btn" bindtap="handleSaveProfile" loading="{{syncing}}" disabled="{{syncing}}">保存资料</button>
-        <button wx:if="{{pageMode === 'register' || pageMode === 'edit'}}" class="ghost-btn profile-action-btn" bindtap="resetDraftProfile" disabled="{{syncing}}">取消</button>
+      <view class="pf-actions">
+        <button wx:if="{{pageMode === 'login'}}" class="m4-cta pf-cta-btn" bindtap="handleQuickLogin" loading="{{syncing}}" disabled="{{syncing || checkingAccount}}">恢复登录</button>
+        <button wx:if="{{pageMode === 'register'}}" class="m4-cta pf-cta-btn" bindtap="handleRegister" loading="{{syncing}}" disabled="{{syncing}}">开启我的足迹册</button>
+        <button wx:if="{{pageMode === 'edit'}}" class="m4-cta pf-cta-btn" bindtap="handleSaveProfile" loading="{{syncing}}" disabled="{{syncing}}">保存资料</button>
+        <button wx:if="{{pageMode === 'register' || pageMode === 'edit'}}" class="m4-ghost pf-ghost-btn" bindtap="resetDraftProfile" disabled="{{syncing}}">取消</button>
       </view>
     </view>
   </view>
 
   <!-- 2. 我的画像：只读 buildProfileView 的产物，chips 删除走 removeNeed。 -->
-  <view class="profile-card">
-    <view class="section-title">我的画像</view>
-    <view class="section-subtitle profile-block-desc">推荐和主题生成会参考这里的偏好。</view>
+  <view class="pf-block">
+    <view class="pf-head">
+      <view class="j-sec-head">
+        <text class="j-sec-no">02</text>
+        <view class="section-title">我的画像</view>
+      </view>
+    </view>
 
-    <view wx:if="{{profileView && profileView.hasAnswers}}" class="profile-view-block">
-      <view wx:if="{{profileView.summaryLine}}" class="profile-summary-line">{{profileView.summaryLine}}</view>
+    <view wx:if="{{profileView && profileView.hasAnswers}}">
+      <view wx:if="{{profileView.summaryLine}}" class="pf-summary">{{profileView.summaryLine}}</view>
 
-      <view class="profile-bars">
-        <view wx:for="{{profileView.bars}}" wx:key="key" class="profile-bar-row">
-          <view class="profile-bar-label">{{item.label}}</view>
-          <view class="profile-bar-track">
-            <view class="profile-bar-fill" style="width:{{item.score}}%"></view>
+      <view class="pf-bars">
+        <view wx:for="{{profileView.bars}}" wx:key="key" class="pf-bar-row">
+          <view class="pf-bar-label">{{item.label}}</view>
+          <view class="pf-bar-track">
+            <view class="pf-bar-fill" style="width:{{item.score}}%"></view>
           </view>
-          <view class="profile-bar-score">{{item.score}}</view>
+          <view class="pf-bar-score">{{item.score}}</view>
         </view>
       </view>
 
-      <view wx:if="{{profileView.updatedLabel}}" class="profile-meta">{{profileView.updatedLabel}}</view>
+      <view wx:if="{{profileView.updatedLabel}}" class="pf-updated">{{profileView.updatedLabel}}</view>
 
-      <view wx:if="{{profileView.chatNeeds.length}}" class="profile-needs">
-        <view class="profile-needs-label">对话记下的偏好</view>
-        <view class="profile-need-list">
-          <view wx:for="{{profileView.chatNeeds}}" wx:key="need" class="profile-need-chip" hover-class="profile-need-chip-active" bindtap="handleRemoveNeed" data-need="{{item.need}}">
-            <text class="profile-need-text">{{item.need}}</text>
-            <text class="profile-need-remove">×</text>
+      <view wx:if="{{profileView.chatNeeds.length}}" class="pf-needs">
+        <view class="pf-needs-label">对话记下的偏好</view>
+        <view class="pf-need-list">
+          <view wx:for="{{profileView.chatNeeds}}" wx:key="need" class="m4-pill pf-need-chip" hover-class="pf-need-chip-active" bindtap="handleRemoveNeed" data-need="{{item.need}}">
+            <text class="pf-need-text">{{item.need}}</text>
+            <text class="pf-need-remove">×</text>
           </view>
         </view>
       </view>
 
-      <button class="ghost-btn profile-inline-btn" bindtap="handleOpenQuestionnaire">重新测一测</button>
+      <view class="pf-actions pf-actions-inline">
+        <button class="m4-ghost pf-ghost-btn" bindtap="handleOpenQuestionnaire">重新测一测</button>
+      </view>
     </view>
 
-    <view wx:else class="profile-empty">
-      <view class="profile-empty-title">还没有你的画像</view>
-      <view class="profile-empty-copy">答 4 道小题，推荐和主题生成会更贴合这次的同行人和体力。</view>
-      <button class="primary-btn profile-inline-btn" bindtap="handleOpenQuestionnaire">做个 4 题小测</button>
+    <view wx:else class="pf-empty j-empty">
+      <image class="pf-empty-illu" src="/assets/stickers/compass.png" mode="aspectFit"></image>
+      <view class="pf-empty-title">还没有你的画像</view>
+      <view class="pf-empty-copy">答 4 道小题，推荐更准</view>
+      <button class="m4-cta pf-cta-btn" bindtap="handleOpenQuestionnaire">做个 4 题小测</button>
     </view>
 
-    <view class="profile-note">画像只存在本机，清除后需要重新回答。</view>
+    <view class="pf-footnote">画像只存在本机，清除后需要重新回答。</view>
   </view>
 
-  <!-- 3. 我的卡册：成就只以数字呈现（无独立列表页），入口统一走历史足迹。 -->
-  <view class="profile-card">
-    <view class="section-title">我的卡册</view>
-    <view class="section-subtitle profile-block-desc">走过的路会收进足迹，解锁的成就在这里累计。</view>
-    <view wx:if="{{achievementLoaded}}" class="profile-achievement-line">已解锁 <text class="profile-achievement-count">{{unlockedCount}}</text> 项成就</view>
-    <button class="ghost-btn profile-inline-btn" bindtap="handleOpenHistory">打开历史足迹</button>
+  <!-- 3. 我的卡册：成就只以数字呈现，入口统一走历史足迹。 -->
+  <view class="pf-block">
+    <view class="pf-head">
+      <view class="j-sec-head">
+        <text class="j-sec-no">03</text>
+        <view class="section-title">我的卡册</view>
+      </view>
+    </view>
+
+    <view wx:if="{{achievementLoaded}}" class="pf-ach">
+      <view class="pf-ach-line">
+        <text class="pf-ach-k">已解锁</text>
+        <text class="pf-ach-num">{{unlockedCount}}</text>
+        <text class="pf-ach-k">项成就</text>
+      </view>
+    </view>
+
+    <view class="pf-actions pf-actions-inline">
+      <button class="m4-ghost pf-ghost-btn" bindtap="handleOpenHistory">打开历史足迹</button>
+    </view>
   </view>
 
   <!-- 4. 设置：定位三态 / 隐私指引 / 意见反馈 / 清除本地数据。 -->
-  <view class="profile-card">
-    <view class="section-title">设置</view>
-
-    <view class="profile-setting-row">
-      <view class="profile-setting-main">
-        <view class="profile-setting-title">定位权限</view>
-        <view class="profile-setting-value profile-setting-value-{{locationStatus}}">{{locationStatusText}}</view>
-        <view class="profile-setting-hint">{{locationHintText}}</view>
+  <view class="pf-block">
+    <view class="pf-head">
+      <view class="j-sec-head">
+        <text class="j-sec-no">04</text>
+        <view class="section-title">设置</view>
       </view>
-      <button class="ghost-btn profile-setting-btn" bindtap="handleOpenSetting">去设置</button>
     </view>
 
-    <view class="profile-setting-row">
-      <view class="profile-setting-main">
-        <view class="profile-setting-title">隐私指引</view>
-        <view class="profile-setting-hint">查看小程序收集与使用信息的说明。</view>
+    <view class="pf-rows">
+      <view class="pf-row">
+        <view class="pf-row-main">
+          <view class="pf-row-title">定位权限</view>
+          <view class="pf-row-value pf-value-{{locationStatus}}">{{locationStatusText}}</view>
+          <view wx:if="{{locationHintText}}" class="pf-row-hint">{{locationHintText}}</view>
+        </view>
+        <button class="m4-ghost pf-row-btn" bindtap="handleOpenSetting">去设置</button>
       </view>
-      <button class="ghost-btn profile-setting-btn" bindtap="handleOpenPrivacyContract">查看隐私指引</button>
-    </view>
 
-    <view class="profile-setting-row">
-      <view class="profile-setting-main">
-        <view class="profile-setting-title">意见反馈</view>
-        <view class="profile-setting-hint">用得不顺手、内容有误，都可以告诉我们。</view>
+      <view class="pf-row">
+        <view class="pf-row-main">
+          <view class="pf-row-title">隐私指引</view>
+        </view>
+        <button class="m4-ghost pf-row-btn" bindtap="handleOpenPrivacyContract">查看隐私指引</button>
       </view>
-      <button class="ghost-btn profile-setting-btn" bindtap="handleOpenFeedback">去反馈</button>
-    </view>
 
-    <view class="profile-setting-row">
-      <view class="profile-setting-main">
-        <view class="profile-setting-title">清除本地数据</view>
-        <view class="profile-setting-hint">只清本机画像与对话记录，不含账号数据。</view>
+      <view class="pf-row">
+        <view class="pf-row-main">
+          <view class="pf-row-title">意见反馈</view>
+        </view>
+        <button class="m4-ghost pf-row-btn" bindtap="handleOpenFeedback">去反馈</button>
       </view>
-      <button class="ghost-btn profile-setting-btn profile-danger-btn" bindtap="handleClearLocalData" loading="{{clearingLocalData}}" disabled="{{clearingLocalData}}">清除</button>
+
+      <view class="pf-row">
+        <view class="pf-row-main">
+          <view class="pf-row-title">清除本地数据</view>
+          <view class="pf-row-hint">只清本机画像与对话记录</view>
+        </view>
+        <button class="m4-ghost pf-row-btn pf-danger" bindtap="handleClearLocalData" loading="{{clearingLocalData}}" disabled="{{clearingLocalData}}">清除</button>
+      </view>
     </view>
   </view>
 
   <!-- 5. 关于：版本号 / 备案号（仅配置非空时显示）/ 客服。 -->
-  <view class="profile-card">
-    <view class="section-title">关于</view>
-
-    <view class="profile-about-row">
-      <text class="profile-about-label">版本</text>
-      <text class="profile-about-value">{{versionLabel}}</text>
-    </view>
-
-    <view wx:if="{{beianNumber}}" class="profile-about-row">
-      <text class="profile-about-label">备案号</text>
-      <text class="profile-about-value">{{beianNumber}}</text>
-    </view>
-
-    <view class="profile-about-row">
-      <view class="profile-about-main">
-        <text class="profile-about-label">客服</text>
-        <text class="profile-about-hint">遇到问题可以直接找客服。</text>
+  <view class="pf-block">
+    <view class="pf-head">
+      <view class="j-sec-head">
+        <text class="j-sec-no">05</text>
+        <view class="section-title">关于</view>
       </view>
-      <button class="ghost-btn profile-contact-btn" open-type="contact">联系客服</button>
+    </view>
+
+    <view class="pf-rows">
+      <view class="pf-row">
+        <text class="pf-row-label">版本</text>
+        <text class="pf-row-right">{{versionLabel}}</text>
+      </view>
+
+      <view wx:if="{{beianNumber}}" class="pf-row">
+        <text class="pf-row-label">备案号</text>
+        <text class="pf-row-right">{{beianNumber}}</text>
+      </view>
+
+      <view class="pf-row">
+        <view class="pf-row-main">
+          <view class="pf-row-title">客服</view>
+        </view>
+        <button class="m4-ghost pf-row-btn" open-type="contact">联系客服</button>
+      </view>
     </view>
   </view>
 </view>

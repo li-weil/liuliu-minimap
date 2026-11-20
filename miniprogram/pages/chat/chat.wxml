@@ -1,25 +1,24 @@
 <view class="page-shell chat-page">
-  <view class="chat-hero">
-    <view class="chat-badge">问问遛遛</view>
-    <view class="chat-title">岛上有一只爱带路的小猫</view>
-    <view class="chat-subtitle">{{chatEnabled ? '路线、吃饭、船班、日落，直接在下面问它。' : '路线、吃饭、船班、日落，等上岛后再慢慢聊。'}}</view>
+  <!-- 手账页眉：手写标题 + 页码 + 缝线（纯展示，装饰不吃点击） -->
+  <view class="chat-pagehead j-pagehead">
+    <view class="chat-title m4-hand">问小猫66</view>
+    <view class="j-pagehead-meta">
+      <image class="chat-page-deco" src="/assets/stickers/gull.png" mode="aspectFit"></image>
+      <text class="chat-page-no">P.02</text>
+    </view>
   </view>
 
   <chat-panel wx:if="{{chatEnabled}}" entry="tab" visible="{{true}}" disabled="{{false}}" />
 
-  <view wx:else class="chat-card">
-    <view class="chat-status">
-      <view class="chat-status-dot"></view>
-      <view class="chat-status-text">遛遛还在岛上认路</view>
+  <view wx:else class="chat-off">
+    <view class="chat-off-title m4-hand">问答还在准备</view>
+    <view class="chat-off-copy">整理好就能问。</view>
+    <view class="chat-off-list">
+      <view wx:for="{{examples}}" wx:key="*this" class="chat-off-item">{{item}}</view>
     </view>
-    <view class="chat-copy">
-      对话功能还在准备。等岛上的点位、船班和吃饭的地方都记熟，你就能在这里直接问它。
+    <view class="m4-cta chat-off-cta" bindtap="onExploreTap">
+      <view class="m4-cta-main">先去看看推荐点位</view>
+      <view class="m4-cta-arrow">→</view>
     </view>
-    <view class="chat-examples">
-      <view class="chat-examples-label">之后可以直接问</view>
-      <view wx:for="{{examples}}" wx:key="*this" class="chat-example">{{item}}</view>
-    </view>
-    <view class="primary-btn chat-cta" bindtap="onExploreTap">先去看看推荐点位</view>
-    <view class="chat-tip">探索页会按你的时间、体力和同行的人推荐一条能马上出发的路线。</view>
   </view>
 </view>

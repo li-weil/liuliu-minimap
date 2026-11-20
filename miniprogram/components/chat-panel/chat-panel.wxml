@@ -1,28 +1,28 @@
 <template name="chatPanelBody">
-  <view class="chat-head">
-    <view class="chat-head-main">
-      <view class="chat-head-title">遛遛</view>
-      <view wx:if="{{contextLabel}}" class="chat-head-sub">{{contextLabel}}</view>
-    </view>
-    <view wx:if="{{entry === 'mission'}}" class="chat-close" hover-class="chat-close-active" catchtap="onClose">关闭</view>
+  <!-- mission 入口：只留一行标题 + 关闭；tab 入口标题由页面承担 -->
+  <view wx:if="{{entry === 'mission'}}" class="chat-head">
+    <view class="chat-head-title m4-hand">问小猫66</view>
+    <view class="chat-close" hover-class="chat-close-active" catchtap="onClose">关闭</view>
   </view>
 
   <scroll-view class="chat-messages" scroll-y scroll-with-animation scroll-into-view="{{scrollIntoView}}">
     <view wx:for="{{messages}}" wx:key="id" id="msg-{{item.id}}" class="chat-msg {{item.role === 'user' ? 'chat-msg-user' : 'chat-msg-bot'}}">
-      <view class="chat-bubble">{{item.content}}</view>
+      <view wx:if="{{item.role === 'assistant'}}" class="chat-msg-k">小猫66 的记录</view>
+      <!-- 欢迎语：压了和纸胶带的横线便签（组件内等价实现 .j-paper-note + .j-ruled + .j-tape-top），文字与位置不变 -->
+      <view wx:if="{{index === 0 && item.role === 'assistant'}}" class="chat-note">
+        <view class="chat-note-tape"></view>
+        <view class="chat-note-text">{{item.content}}</view>
+      </view>
+      <view wx:else class="chat-bubble">{{item.content}}</view>
       <view wx:if="{{index === messages.length - 1 && item.role === 'assistant' && lastReplyLabel}}" class="chat-confidence">{{lastReplyLabel}}</view>
     </view>
+    <image wx:if="{{messages.length === 1 && !sending}}" class="chat-doodle" src="/assets/stickers/gull.png" mode="aspectFit"></image>
+
     <view wx:if="{{sending}}" class="chat-msg chat-msg-bot">
-      <view class="chat-bubble chat-bubble-typing">遛遛正在想…</view>
+      <view class="chat-msg-k">小猫66 的记录</view>
+      <view class="chat-bubble chat-bubble-typing">正在翻岛上的资料…</view>
     </view>
   </scroll-view>
-
-  <view wx:if="{{showExamples}}" class="chat-examples">
-    <view class="chat-examples-label">可以这样问</view>
-    <view class="chat-example-list">
-      <view wx:for="{{examples}}" wx:key="*this" class="chat-example" hover-class="chat-example-active" data-question="{{item}}" bindtap="onExampleTap">{{item}}</view>
-    </view>
-  </view>
 
   <view wx:if="{{errorText}}" class="chat-notice chat-notice-error">{{errorText}}</view>
   <view wx:if="{{rateLimited}}" class="chat-notice chat-notice-limited">{{rateTip}}</view>

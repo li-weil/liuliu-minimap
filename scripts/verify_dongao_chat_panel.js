@@ -45,7 +45,8 @@ function createFakeStorage(initial) {
   };
 }
 
-const PALETTE = ['#f4efe6', '#fffdf8', '#faf4ea', '#efe7da', '#241f19', '#746b5f', '#9a9082', '#626247', '#2f6f6a', '#e2efe9'];
+// M4 视觉规范（.tmp/m4-b-rules.md §1）：组件里允许出现的 hex = token 值 + 规则里点名过的纸感色。
+const PALETTE = ['#f4efe6', '#fffefb', '#fffdf8', '#f7f1e4', '#171310', '#6d665c', '#9a9082', '#c9b795', '#2f6f6a', '#a55449', '#e6ddcd', '#4a4136'];
 const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/u;
 
 const chatLib = require(path.join(MP, 'utils', 'dongao-chat.js'));
@@ -226,7 +227,7 @@ check('③h utils/dongao-chat.js 零 wx 依赖，可直接 node 单测', () => {
   assert.deepStrictEqual(requires, ["require('./dongao-profile')"], '只允许依赖本目录的画像纯函数');
 });
 
-check('④a chat-panel.wxml：scroll-view / 单份消息区模板 / textarea / AI 声明 / 无图片', () => {
+check('④a chat-panel.wxml：scroll-view / 单份消息区模板 / textarea / AI 声明 / 消息区不塞图片（仅空态贴纸一张）', () => {
   assert.strictEqual(countOf(panelWxml, '<scroll-view'), 1, '消息区应只有一个 scroll-view');
   assert.ok(panelWxml.indexOf('scroll-into-view="{{scrollIntoView}}"') > -1, '发送后要能滚到底');
   assert.ok(panelWxml.indexOf('scroll-y') > -1);
@@ -236,7 +237,10 @@ check('④a chat-panel.wxml：scroll-view / 单份消息区模板 / textarea / A
   assert.ok(panelWxml.indexOf('回复由 AI 生成，仅供参考') > -1, '缺少 AI 生成声明');
   assert.strictEqual(countOf(panelWxml, '<template name="chatPanelBody">'), 1, '双入口只能有一份消息区/输入区模板');
   assert.strictEqual(countOf(panelWxml, '<template is="chatPanelBody"'), 2, 'tab / mission 都应复用同一份模板');
-  assert.strictEqual(panelWxml.indexOf('<image'), -1, '面板不使用图片');
+  // 2026-11-20 手账贴纸：消息区里只允许空会话时的一张装饰海鸥，不允许用户内容变图片
+  assert.strictEqual(countOf(panelWxml, '<image'), 1, '面板只允许一张空态装饰贴纸');
+  assert.ok(panelWxml.indexOf('class="chat-doodle"') > -1, '装饰贴纸应是空态海鸥');
+  assert.ok(panelWxml.indexOf('class="chat-bubble"><image') === -1, '消息气泡里不允许塞图片');
 });
 
 check('④b chat-panel.wxml：mission 入口固定遮罩 + 关闭按钮 + catchtouchmove + 76vh 底部面板', () => {
@@ -253,8 +257,18 @@ check('④b chat-panel.wxml：mission 入口固定遮罩 + 关闭按钮 + catcht
   const closeAt = panelWxml.indexOf('class="chat-close"');
   assert.ok(closeAt > -1, '缺少关闭按钮');
   const closeTag = panelWxml.slice(panelWxml.lastIndexOf('<view', closeAt), panelWxml.indexOf('>', closeAt) + 1);
-  assert.ok(closeTag.indexOf("wx:if=\"{{entry === 'mission'}}\"") > -1, '关闭按钮只应出现在 mission 入口: ' + closeTag);
   assert.ok(closeTag.indexOf('catchtap="onClose"') > -1);
+  // M4 起关闭按钮包在「仅 mission 渲染」的面板头里，不再是按钮自己带 wx:if。
+  const headAt = panelWxml.indexOf('class="chat-head"');
+  assert.ok(headAt > -1, '缺少 mission 面板头');
+  const headTag = panelWxml.slice(panelWxml.lastIndexOf('<view', headAt), panelWxml.indexOf('>', headAt) + 1);
+  assert.ok(headTag.indexOf("wx:if=\"{{entry === 'mission'}}\"") > -1, '面板头应只在 mission 入口出现: ' + headTag);
+  // 手账简约：mission 面板头只留一行标题 + 关闭，不要上下文说明
+  assert.ok(panelWxml.indexOf('class="chat-head-title m4-hand">问小猫66') > -1, 'mission 面板头应是一行手写标题');
+  assert.strictEqual(panelWxml.indexOf('当前这一站'), -1, 'mission 面板不应再有「当前这一站」标签');
+  assert.strictEqual(panelWxml.indexOf('contextLabel'), -1, 'mission 面板不应再渲染上下文说明');
+  const tabBranch = panelWxml.slice(panelWxml.indexOf('<view wx:else class="chat-panel chat-panel-tab">'));
+  assert.strictEqual(tabBranch.indexOf('chat-close'), -1, 'tab 入口不应出现关闭按钮');
 
   const maskRule = sliceBetween(panelWxss, '.chat-mask {', '}');
   assert.ok(maskRule.indexOf('position: absolute;') > -1);
@@ -265,14 +279,17 @@ check('④b chat-panel.wxml：mission 入口固定遮罩 + 关闭按钮 + catcht
   assert.ok(overlayRule.indexOf('justify-content: flex-end;') > -1);
 });
 
-check('④c tab 入口：内联卡片、无遮罩 / 无关闭、不落 fixed，页面留出 tabBar 空间', () => {
+check('④c tab 入口：内联段落（不套卡片）、无遮罩 / 无关闭、不落 fixed，页面留出 tabBar 空间', () => {
   assert.ok(panelWxml.indexOf('<view wx:else class="chat-panel chat-panel-tab">') > -1, 'tab 入口应是内联卡片分支');
   assert.ok(panelWxml.indexOf('!disabled && (entry === \'tab\' || visible)') > -1, 'disabled 时整体不渲染');
   const tabRule = sliceBetween(panelWxss, '.chat-panel-tab {', '}');
   assert.strictEqual(tabRule.indexOf('position: fixed'), -1, 'tab 内联卡片不能 fixed');
   assert.ok(tabRule.indexOf('position: relative') === -1, 'tab 内联卡片不需要定位上下文');
-  assert.ok(pageWxss.indexOf('padding-bottom: 64rpx;') > -1, 'tab 页要留出底部空间');
-  assert.strictEqual(/\.chat-card\s*\{[\s\S]*?position:\s*fixed/.test(pageWxss), false, '兜底卡片也不能吸底');
+  assert.ok(pageWxss.indexOf('64rpx') > -1, 'tab 页要留出底部空间');
+  // 2026-11-20 手账质感：底纸纹由全局 page 提供，页面容器必须透明；页面级 page{} 会重置纸纹
+  assert.ok(/\.chat-page\s*\{[^}]*background:\s*transparent;/.test(pageWxss), 'tab 页容器应透明，让全局纸纹透出');
+  assert.strictEqual(/^\s*page\s*\{/m.test(pageWxss), false, '页面级 page 背景规则会重置全局纸纹，禁止');
+  assert.strictEqual(pageWxss.indexOf('box-shadow'), -1, 'B 骨架页面不再给区块加卡片投影');
 });
 
 check('④d chat-panel.wxss：颜色全部落在项目色板内，不写 page 选择器，长文本省略', () => {
@@ -287,19 +304,34 @@ check('④d chat-panel.wxss：颜色全部落在项目色板内，不写 page �
   assert.strictEqual(panelWxss.indexOf('@import'), -1, '组件不引外部样式');
 });
 
-check('④e 消息气泡：用户右对齐 #626247 底白字，遛遛左对齐 #fffdf8 卡片 + #efe7da 描边', () => {
+check('④e 手账气泡：8rpx 圆角；用户便签纸纹 + 细边，AI 纸白 + 左侧海绿竖线；「小猫66 的记录」20rpx/字距 3rpx/sea', () => {
   const userBubble = sliceBetween(panelWxss, '.chat-msg-user .chat-bubble {', '}');
-  assert.ok(userBubble.indexOf('background: #626247;') > -1);
-  assert.ok(userBubble.indexOf('color: #fffdf8;') > -1);
+  assert.ok(userBubble.indexOf('background: var(--m4-paper-deep, #f7f1e4);') > -1, '用户气泡应为暖纸底');
+  assert.ok(userBubble.indexOf('background-image: var(--j-paper-note);') > -1, '用户气泡要有便签纸纹');
+  assert.ok(userBubble.indexOf('border: 1rpx solid var(--m4-line,') > -1, '用户气泡应有 1rpx 细边');
+  assert.ok(userBubble.indexOf('color: var(--m4-ink, #171310);') > -1);
   const botBubble = sliceBetween(panelWxss, '.chat-msg-bot .chat-bubble {', '}');
-  assert.ok(botBubble.indexOf('background: #fffdf8;') > -1);
-  assert.ok(botBubble.indexOf('border: 1rpx solid #efe7da;') > -1);
+  assert.ok(botBubble.indexOf('background: var(--m4-paper, #fffdf8);') > -1, 'AI 气泡应为纸白底');
+  assert.ok(botBubble.indexOf('background-image: var(--j-paper-card);') > -1, 'AI 气泡要有卡片纸纹');
+  assert.ok(botBubble.indexOf('border-left: 2rpx solid var(--m4-sea') > -1, 'AI 气泡左侧应为海绿竖线');
+  const bubbleRule = sliceBetween(panelWxss, '.chat-bubble {', '}');
+  assert.ok(bubbleRule.indexOf('border-radius: 8rpx;') > -1, '气泡圆角应为 8rpx（手账纸片，不用大圆角）');
+  assert.strictEqual(panelWxss.indexOf('.chat-msg .chat-bubble'), -1, '气泡圆角只保留一套，不要覆盖声明');
+  assert.ok(panelWxml.indexOf('class="chat-msg-k">小猫66 的记录') > -1, 'AI 回复上方缺少「小猫66 的记录」小标题');
+  const labelRule = sliceBetween(panelWxss, '.chat-msg-k {', '}');
+  assert.ok(labelRule.indexOf('font-size: 20rpx;') > -1, '小标题字号应为 20rpx');
+  assert.strictEqual(panelWxss.indexOf('.chat-msg .chat-msg-k'), -1, '小标题字号只保留一套');
+  assert.ok(labelRule.indexOf('letter-spacing: 3rpx;') > -1, '小标题字距应为 3rpx');
+  assert.ok(labelRule.indexOf('color: var(--m4-sea') > -1, '小标题颜色应为 --m4-sea');
+  ['陪聊', '陪伴', 'AI 伴侣'].forEach((word) => {
+    assert.strictEqual(panelWxml.indexOf(word), -1, '出现合规禁用词：' + word);
+  });
 });
 
 check('⑦ 发送中 / 失败 / 限流三种状态各有独立 class 与固定按钮尺寸', () => {
   assert.ok(panelWxml.indexOf('chat-send-sending') > -1, '缺少发送中状态 class');
   assert.ok(panelWxml.indexOf('loading="{{sending}}"') > -1, '发送中按钮需要 loading');
-  assert.ok(panelWxml.indexOf('遛遛正在想…') > -1, '发送中需要展示"遛遛正在想…"');
+  assert.ok(panelWxml.indexOf('正在翻岛上的资料…') > -1, '发送中需要展示整理中的提示');
   assert.ok(panelWxml.indexOf('disabled="{{!canSend && !sending}}"') > -1, '输入为空时禁用但发送中仍显示 loading');
   assert.ok(panelWxml.indexOf('class="chat-notice chat-notice-error"') > -1, '缺少失败态提示容器');
   assert.ok(panelWxml.indexOf('class="chat-notice chat-notice-limited"') > -1, '缺少限流提示容器');
@@ -309,6 +341,18 @@ check('⑦ 发送中 / 失败 / 限流三种状态各有独立 class 与固定�
   assert.ok(panelWxss.indexOf('.chat-notice-error {') > -1);
   assert.ok(panelWxss.indexOf('.chat-notice-limited {') > -1);
   assert.ok(panelWxss.indexOf('width: 132rpx;') > -1, '发送按钮需要固定宽度，状态切换不跳');
+  // 2026-11-20 手账质感：输入区是纸上一条书写线（虚线 + 透明底），发送按钮是海绿小方章
+  const inputRule = sliceBetween(panelWxss, '.chat-input {', '}');
+  assert.ok(inputRule.indexOf('border-top: 2rpx dashed') > -1, '输入区上沿应为书写虚线');
+  assert.ok(inputRule.indexOf('background: transparent;') > -1, '输入区应透明，让纸纹透出');
+  const textareaRule = sliceBetween(panelWxss, '.chat-textarea {', '}');
+  assert.ok(textareaRule.indexOf('border-radius: 0;') > -1, '输入框应为纸上的字，不要圆角框');
+  const sendRule = sliceBetween(panelWxss, '.chat-send {', '}');
+  assert.ok(sendRule.indexOf('background: var(--m4-sea, #2f6f6a);') > -1, '发送按钮应为海绿方章（token）');
+  assert.ok(sendRule.indexOf('border-radius: 2rpx;') > -1, '发送按钮应为直角（2rpx）');
+  const footRule = sliceBetween(panelWxss, '.chat-foot {', '}');
+  assert.ok(footRule.indexOf('font-size: 18rpx;') > -1, 'AI 声明字号应为 18rpx');
+  assert.ok(footRule.indexOf('color: var(--m4-ink-3, #9a9082);') > -1, 'AI 声明颜色应为 --m4-ink-3');
 });
 
 check('⑤ chat-panel.js：属性 / 事件齐全，请求只经过 services/chat.askDongao，不直接碰 wx.cloud', () => {
@@ -335,16 +379,25 @@ check('⑤ chat-panel.js：属性 / 事件齐全，请求只经过 services/chat
   assert.strictEqual(panelJson.component, true, 'chat-panel.json 必须声明 component');
 });
 
-check('⑥ pages/chat：开关开 → 面板 tab 分支；开关关 → 原兜底卡片；hero 与 tabBar 注册都不动', () => {
+check('⑥ pages/chat：开关开 → tab 面板；开关关 → 兜底分支；单行手写标题；tabBar 注册不动', () => {
   assert.ok(pageJs.indexOf("require('../../utils/config')") > -1, 'chat 页需要读取开关');
   assert.ok(/chatEnabled: .*dongaoChatEnabled/.test(pageJs), 'chatEnabled 应绑定 dongaoChatEnabled');
   assert.ok(pageWxml.indexOf('<chat-panel wx:if="{{chatEnabled}}" entry="tab" visible="{{true}}" disabled="{{false}}" />') > -1, '缺少开关打开的 tab 面板分支');
-  assert.ok(pageWxml.indexOf('<view wx:else class="chat-card">') > -1, '缺少开关关闭的兜底卡片分支');
+  assert.ok(pageWxml.indexOf('<view wx:else class="chat-off">') > -1, '缺少开关关闭时的兜底分支');
   assert.strictEqual(countOf(pageWxml, '<chat-panel'), 1);
-  assert.ok(pageWxml.indexOf('chat-hero') > -1, '原有 hero 应保留');
+  // 手账简约：页面只留一行手写标题；eyebrow / 两行标题 / 42 字副标题都不许回潮
+  assert.strictEqual(countOf(pageWxml, 'class="chat-title'), 1, '页面只能有一行标题');
+  assert.ok(pageWxml.indexOf('class="chat-title m4-hand">问小猫66</view>') > -1, '标题应为 m4-hand 手写单行「问小猫66」');
+  assert.strictEqual(pageWxml.indexOf('m4-eyebrow'), -1, '英文 eyebrow 已删除，不许回潮');
+  assert.strictEqual(pageWxml.indexOf('chat-title-l2'), -1, '两行标题的第二行样式已删除');
+  assert.strictEqual(pageWxml.indexOf('回答只依据岛上的资料'), -1, '42 字副标题已删除，不许回潮');
+  assert.strictEqual(chatLib.createWelcomeMessage().content, '船班、吃饭、怎么走、哪里看日落，都可以问。', 'WELCOME_TEXT 应为短版');
+  assert.ok(pageWxml.indexOf('m4-cta chat-off-cta') > -1, '兜底主行动应复用 m4-cta');
   assert.ok(pageWxml.indexOf('bindtap="onExploreTap"') > -1, '兜底卡片按钮应保留');
   assert.strictEqual(pageWxml.indexOf('pages/record'), -1, 'chat 页不应引用 record');
-  assert.strictEqual(pageWxml.indexOf('<image'), -1);
+  // 2026-11-20 手账贴纸：页面只允许页眉一枚装饰贴纸
+  assert.strictEqual(countOf(pageWxml, '<image'), 1, 'chat 页只允许页眉一枚装饰贴纸');
+  assert.ok(pageWxml.indexOf('class="chat-page-deco"') > -1, '装饰贴纸应挂在页眉');
   assert.ok(pageJson.usingComponents && pageJson.usingComponents['chat-panel'] === '/components/chat-panel/chat-panel', 'chat.json 未注册 chat-panel');
   assert.strictEqual(pageJson.navigationBarTitleText, '问问遛遛');
 

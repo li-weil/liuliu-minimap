@@ -1,539 +1,738 @@
-/* M5 我的页：5 块（身份 / 我的画像 / 我的卡册 / 设置 / 关于）。
-   身份块沿用原有登录卡片样式；其余四块用 #fffdf8 底 + #efe7da 分隔，不做层层浮卡。 */
+/* M4-B 我的页：摄影杂志骨架 + 手账纸感。
+   5 块固定顺序：身份 / 我的画像 / 我的卡册 / 设置 / 关于。
+   不再使用大圆角卡片墙：块之间只用 1rpx 细线 + 56rpx 留白，颜色与字号全部取 styles/m4.wxss 的 --m4-* token。 */
 
 .profile-page {
-  display: flex;
-  flex-direction: column;
-  gap: 24rpx;
-  background: #f4efe6;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 0 0 calc(64rpx + env(safe-area-inset-bottom));
+  background: transparent;
 }
 
-.profile-card {
-  padding: 30rpx;
-  border-radius: 32rpx;
-  background: #fffdf8;
-  border: 1rpx solid #efe7da;
+/* 整页只留一行手写标题。 */
+.pf-page-title {
+  padding: 56rpx 40rpx 0;
+  font-size: 52rpx;
+  line-height: 1.4;
+  color: var(--m4-ink);
 }
 
-.profile-card-identity {
-  box-shadow: 0 16rpx 36rpx rgba(77, 62, 38, 0.08);
-  animation: profile-panel-enter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+/* ---------- 区块骨架：只靠留白分区，不画线、不套卡片 ---------- */
+.pf-block {
+  padding: 0 40rpx;
 }
 
-.profile-card-head {
-  margin-bottom: 26rpx;
+.pf-block-first {
+  padding-top: 48rpx;
 }
 
-.profile-kicker {
-  display: inline-block;
-  padding: 8rpx 15rpx;
-  border-radius: 999rpx;
-  background: rgba(98, 98, 71, 0.1);
-  color: #626247;
-  font-size: 21rpx;
-  line-height: 1.25;
+.pf-block + .pf-block {
+  margin-top: 72rpx;
 }
 
-.profile-block-desc {
-  margin-bottom: 8rpx;
+/* ---------- 块标题：eyebrow + 40rpx 衬线 ---------- */
+.pf-head {
+  margin-bottom: 28rpx;
 }
 
-/* ---------- 身份块（沿用原样式） ---------- */
-.profile-skeleton-block {
+/* ---------- 1. 身份 ---------- */
+.pf-skeleton {
   display: flex;
   align-items: center;
-  padding: 24rpx;
-  border-radius: 28rpx;
-  background: #faf4ea;
-  box-shadow: inset 0 0 0 1rpx rgba(126, 111, 89, 0.14);
+  padding: 8rpx 0 4rpx;
 }
 
-.profile-skeleton-avatar {
-  width: 116rpx;
-  height: 116rpx;
-  margin-right: 20rpx;
+.pf-skeleton-avatar {
+  width: 128rpx;
+  height: 128rpx;
   flex-shrink: 0;
-  border-radius: 28rpx;
-  background: rgba(126, 111, 89, 0.14);
+  border-radius: var(--m4-r-card);
+  background: var(--m4-line-soft);
 }
 
-.profile-skeleton-copy {
+.pf-skeleton-copy {
   flex: 1;
   min-width: 0;
+  margin-left: 24rpx;
 }
 
-.profile-skeleton-line {
-  position: relative;
-  overflow: hidden;
-  height: 22rpx;
-  margin-top: 16rpx;
-  border-radius: 999rpx;
-  background: rgba(126, 111, 89, 0.14);
+.pf-skeleton-line {
+  height: 18rpx;
+  margin-top: 18rpx;
+  background: var(--m4-line-soft);
 }
 
-.profile-skeleton-line-main {
-  width: 72%;
+.pf-skeleton-line-main {
+  width: 58%;
   height: 28rpx;
   margin-top: 0;
 }
 
-.profile-cover-row,
-.profile-setup-row {
+.pf-identity-row {
   display: flex;
   align-items: flex-start;
-  padding: 24rpx;
-  border-radius: 30rpx;
-  background: #faf4ea;
-  box-shadow: inset 0 0 0 1rpx rgba(126, 111, 89, 0.14);
 }
 
-.profile-avatar {
+.pf-avatar {
+  display: block;
   width: 128rpx;
   height: 128rpx;
   flex-shrink: 0;
-  border-radius: 28rpx;
-  background: #efe7da;
-  display: block;
+  box-sizing: border-box;
+  border: 1rpx solid var(--m4-line);
+  border-radius: var(--m4-r-card);
+  background: var(--m4-paper-deep);
 }
 
-.profile-avatar-fallback {
+.pf-avatar-fallback {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #626247;
-  font-size: 38rpx;
+  font-family: var(--m4-serif);
+  font-size: 40rpx;
   line-height: 1;
-  font-weight: 750;
-  box-shadow: inset 0 0 0 1rpx rgba(98, 98, 71, 0.16);
+  color: var(--m4-ink-2);
 }
 
-.profile-avatar-picker {
+.pf-avatar-picker {
   width: 128rpx;
-  min-width: 128rpx;
-  max-width: 128rpx;
   height: 128rpx;
-  min-height: 128rpx;
-  max-height: 128rpx;
   flex: 0 0 128rpx;
   margin: 0;
   padding: 0;
   border: none;
-  border-radius: 28rpx;
-  background: #efe7da;
-  box-sizing: border-box;
-  line-height: 1;
+  border-radius: var(--m4-r-card);
+  overflow: hidden;
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
 }
 
-.profile-avatar-picker .profile-avatar,
-.profile-avatar-image {
+.pf-avatar-picker:active {
+  opacity: 0.86;
+}
+
+.pf-avatar-picker .pf-avatar,
+.pf-avatar-image {
   width: 100%;
   height: 100%;
   border-radius: inherit;
 }
 
-.profile-summary-copy,
-.profile-form-block {
+.pf-identity-copy {
   flex: 1;
   min-width: 0;
-  margin-left: 20rpx;
+  margin-left: 24rpx;
 }
 
-.profile-summary-label {
-  color: #9a9082;
-  font-size: 21rpx;
-  line-height: 1.25;
-  margin-bottom: 8rpx;
-}
-
-.profile-summary-name {
-  color: #241f19;
-  font-size: 34rpx;
+.pf-eyebrow-sm {
+  font-size: 20rpx;
   line-height: 1.3;
-  font-weight: 700;
+  letter-spacing: 1rpx;
+  color: var(--m4-ink-3);
+}
+
+.pf-name {
+  font-family: var(--m4-hand);
+  font-size: 38rpx;
+  line-height: 1.35;
+  font-weight: 400;
+  color: var(--m4-ink);
   word-break: break-word;
 }
 
-.profile-summary-desc {
-  margin-top: 10rpx;
-  color: #746b5f;
-  font-size: 23rpx;
-  line-height: 1.55;
-}
-
-.profile-status-panel {
-  padding: 24rpx;
-  border-radius: 28rpx;
-  background: #faf4ea;
-  box-shadow: inset 0 0 0 1rpx rgba(126, 111, 89, 0.14);
-}
-
-.profile-status-title {
-  color: #241f19;
-  font-size: 30rpx;
-  line-height: 1.3;
-  font-weight: 700;
-}
-
-.profile-status-desc {
-  margin-top: 10rpx;
-  color: #746b5f;
-  font-size: 24rpx;
-  line-height: 1.65;
-}
-
-.profile-nickname-input {
+.pf-nickname {
   width: 100%;
-  min-height: 48rpx;
-  padding: 0 0 8rpx;
-  border-radius: 0;
-  background: transparent;
-  border: 0;
-  border-bottom: 1rpx solid rgba(126, 111, 89, 0.24);
+  min-height: 60rpx;
+  padding: 4rpx 0 8rpx;
   box-sizing: border-box;
-  font-size: 34rpx;
-  line-height: 1.3;
-  font-weight: 700;
-  color: #241f19;
+  border-bottom: 1rpx solid var(--m4-line);
+  font-family: var(--m4-serif);
+  font-size: 30rpx;
+  line-height: 1.35;
+  color: var(--m4-ink);
 }
 
-.profile-input-tip,
-.profile-inline-error {
+.pf-inline-error {
   margin-top: 12rpx;
   font-size: 22rpx;
-  line-height: 1.55;
+  line-height: 1.75;
+  color: var(--m4-seal);
   word-break: break-word;
 }
 
-.profile-input-tip {
-  color: #746b5f;
+/* 登录态提示做成便签块，不用卡片：纸深底 + 点线左边，符合手账逻辑。 */
+.pf-note {
+  margin-top: 4rpx;
+  padding: 26rpx 28rpx;
+  background: var(--m4-paper-deep);
+  border-left: 2rpx solid var(--m4-line-post);
 }
 
-.profile-inline-error {
-  color: #a55449;
+.pf-note-title {
+  font-family: var(--m4-hand);
+  font-size: 32rpx;
+  line-height: 1.4;
+  font-weight: 400;
+  color: var(--m4-ink);
 }
 
-.profile-action-row,
-.profile-action-stack {
-  margin-top: 26rpx;
-  width: 380rpx;
-  max-width: 100%;
-  margin-left: auto;
-  margin-right: auto;
+.pf-note-desc {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  line-height: 1.75;
+  color: var(--m4-ink-3);
+}
+
+/* ---------- 按钮：主 .m4-cta / 次 .m4-ghost，形状与高度固定 ---------- */
+.pf-actions {
   display: flex;
   flex-direction: column;
+  margin-top: 40rpx;
 }
 
-.profile-action-row .profile-action-btn,
-.profile-action-stack .profile-action-btn {
-  margin-top: 14rpx;
+.pf-actions > button + button {
+  margin-top: 18rpx;
 }
 
-.profile-action-row .profile-action-btn:first-child,
-.profile-action-stack .profile-action-btn:first-child {
-  margin-top: 0;
-}
-
-.profile-action-btn {
-  flex: none;
+.pf-cta-btn {
   width: 100%;
-  box-sizing: border-box;
-}
-
-.profile-logout-btn,
-.profile-danger-btn {
-  color: #a55449;
-  background: rgba(165, 84, 73, 0.08);
-  box-shadow: inset 0 0 0 1rpx rgba(165, 84, 73, 0.18);
-}
-
-/* ---------- 我的画像 ---------- */
-.profile-summary-line {
-  margin-top: 6rpx;
-  color: #241f19;
+  min-height: 88rpx;
+  padding: 0 30rpx;
+  justify-content: center;
   font-size: 30rpx;
-  line-height: 1.4;
-  font-weight: 650;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: 2rpx;
+}
+
+/* 覆盖微信 button[disabled] 的灰底，避免主按钮在 loading 前后跳色/跳尺寸。 */
+.pf-cta-btn[disabled] {
+  background: var(--m4-ink);
+  color: var(--m4-page);
+  opacity: 0.55;
+}
+
+.pf-ghost-btn {
+  width: 100%;
+  min-height: 76rpx;
+  padding: 0 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24rpx;
+  line-height: 1.2;
+  letter-spacing: 2rpx;
+}
+
+.pf-ghost-btn[disabled] {
+  opacity: 0.45;
+}
+
+.pf-actions-inline {
+  flex-direction: row;
+  justify-content: flex-start;
+  margin-top: 30rpx;
+}
+
+.pf-actions-inline > .pf-ghost-btn {
+  width: auto;
+  min-width: 220rpx;
+  padding: 0 34rpx;
+}
+
+/* ---------- 2. 我的画像 ---------- */
+.pf-summary {
+  font-size: 26rpx;
+  line-height: 1.7;
+  color: var(--m4-ink);
   word-break: break-word;
 }
 
-.profile-bars {
-  margin-top: 10rpx;
+.pf-bars {
+  margin-top: 32rpx;
 }
 
-.profile-bar-row {
+.pf-bar-row {
   display: flex;
   align-items: center;
-  margin-top: 14rpx;
 }
 
-.profile-bar-label {
+.pf-bar-row + .pf-bar-row {
+  margin-top: 18rpx;
+}
+
+.pf-bar-label {
   width: 140rpx;
   flex-shrink: 0;
   overflow: hidden;
-  color: #746b5f;
-  font-size: 23rpx;
+  font-size: 22rpx;
   line-height: 1.3;
+  color: var(--m4-ink-3);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.profile-bar-track {
+/* 条形按要求：轨道 --m4-line-soft、填充 --m4-ink、分数 --m4-sea。 */
+.pf-bar-track {
   flex: 1;
   min-width: 0;
-  height: 14rpx;
-  margin: 0 16rpx;
+  height: 8rpx;
+  margin: 0 18rpx;
   overflow: hidden;
-  border-radius: 999rpx;
-  background: #efe7da;
+  border-radius: 2rpx;
+  background: var(--m4-line-soft);
 }
 
-.profile-bar-fill {
+.pf-bar-fill {
   height: 100%;
-  border-radius: 999rpx;
-  background: #626247;
+  border-radius: 2rpx;
+  background: var(--m4-ink);
 }
 
-.profile-bar-score {
+.pf-bar-score {
   width: 56rpx;
   flex-shrink: 0;
-  color: #2f6f6a;
   font-size: 22rpx;
   line-height: 1.3;
   text-align: right;
+  color: var(--m4-sea);
 }
 
-.profile-meta {
-  margin-top: 16rpx;
-  color: #9a9082;
-  font-size: 21rpx;
-  line-height: 1.5;
+.pf-updated {
+  margin-top: 22rpx;
+  font-size: 22rpx;
+  line-height: 1.75;
+  color: var(--m4-ink-3);
 }
 
-.profile-needs {
-  margin-top: 20rpx;
+.pf-needs {
+  margin-top: 32rpx;
 }
 
-.profile-needs-label {
-  color: #9a9082;
-  font-size: 21rpx;
+.pf-needs-label {
+  font-size: 22rpx;
   line-height: 1.4;
+  color: var(--m4-ink-3);
 }
 
-.profile-need-list {
+.pf-need-list {
   display: flex;
   flex-wrap: wrap;
-  margin-top: 10rpx;
+  margin-top: 14rpx;
 }
 
-.profile-need-chip {
-  display: flex;
-  align-items: center;
-  max-width: 100%;
-  min-height: 52rpx;
-  margin: 0 12rpx 12rpx 0;
-  padding: 8rpx 18rpx;
-  box-sizing: border-box;
-  border-radius: 999rpx;
-  background: #e2efe9;
-  color: #2f6f6a;
-  font-size: 22rpx;
-  line-height: 1.2;
+.pf-need-chip {
+  margin: 0 14rpx 14rpx 0;
 }
 
-.profile-need-chip-active {
-  opacity: 0.82;
+.pf-need-chip-active {
+  opacity: 0.7;
 }
 
-.profile-need-text {
+.pf-need-text {
+  max-width: 280rpx;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.profile-need-remove {
+.pf-need-remove {
   margin-left: 10rpx;
   flex-shrink: 0;
-  color: #2f6f6a;
-  font-size: 24rpx;
+  font-size: 20rpx;
   line-height: 1;
+  color: var(--m4-seal);
 }
 
-.profile-empty {
-  margin-top: 6rpx;
-  padding: 24rpx;
-  border-radius: 24rpx;
-  background: #faf4ea;
+.pf-empty {
+  padding-top: 4rpx;
 }
 
-.profile-empty-title {
-  color: #241f19;
+.pf-empty-title {
+  font-family: var(--m4-hand);
   font-size: 28rpx;
-  line-height: 1.35;
-  font-weight: 650;
-}
-
-.profile-empty-copy {
-  margin-top: 10rpx;
-  color: #746b5f;
-  font-size: 24rpx;
-  line-height: 1.65;
-}
-
-.profile-note {
-  margin-top: 18rpx;
-  color: #9a9082;
-  font-size: 21rpx;
-  line-height: 1.6;
-}
-
-.profile-inline-btn {
-  width: 100%;
-  margin-top: 22rpx;
-  box-sizing: border-box;
-}
-
-/* ---------- 我的卡册 ---------- */
-.profile-achievement-line {
-  margin-top: 16rpx;
-  color: #241f19;
-  font-size: 27rpx;
   line-height: 1.4;
+  font-weight: 400;
+  color: var(--m4-ink);
 }
 
-.profile-achievement-count {
-  color: #2f6f6a;
-  font-size: 32rpx;
-  font-weight: 700;
+.pf-empty-copy {
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  line-height: 1.75;
+  color: var(--m4-ink-3);
 }
 
-/* ---------- 设置 ---------- */
-.profile-setting-row {
+.pf-empty .pf-cta-btn {
+  margin-top: 30rpx;
+}
+
+.pf-footnote {
+  margin-top: 28rpx;
+  font-size: 22rpx;
+  line-height: 1.75;
+  color: var(--m4-ink-3);
+}
+
+/* ---------- 3. 我的卡册 ---------- */
+.pf-ach {
+  margin-bottom: 28rpx;
+}
+
+.pf-ach-line {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
+}
+
+.pf-ach-k {
+  font-size: 22rpx;
+  line-height: 1.4;
+  color: var(--m4-ink-3);
+}
+
+.pf-ach-num {
+  margin: 0 12rpx;
+  font-family: var(--m4-hand);
+  font-size: 44rpx;
+  line-height: 1.1;
+  color: var(--m4-sea);
+}
+
+.pf-ach + .pf-actions-inline {
+  margin-top: 0;
+}
+
+/* ---------- 4/5. 设置与关于：统一行高，细线分隔 ---------- */
+.pf-rows {
+  margin-top: 4rpx;
+}
+
+.pf-row {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  padding: 22rpx 0;
-  border-bottom: 1rpx solid #efe7da;
+  padding: 30rpx 0;
+  border-bottom: 1rpx solid var(--m4-line-soft);
 }
 
-.profile-setting-row:last-child {
+.pf-row:last-child {
   border-bottom: none;
-  padding-bottom: 4rpx;
+  padding-bottom: 8rpx;
 }
 
-.profile-setting-main {
+.pf-row-main {
   flex: 1;
   min-width: 0;
-  padding-right: 12rpx;
+  padding-right: 16rpx;
 }
 
-.profile-setting-title {
-  color: #241f19;
-  font-size: 27rpx;
-  line-height: 1.35;
-  font-weight: 600;
-}
-
-.profile-setting-value {
-  margin-top: 6rpx;
-  color: #626247;
-  font-size: 23rpx;
+.pf-row-title {
+  font-size: 26rpx;
   line-height: 1.4;
+  color: var(--m4-ink);
 }
 
-.profile-setting-value-denied {
-  color: #a55449;
-}
-
-.profile-setting-hint {
-  margin-top: 8rpx;
-  color: #746b5f;
+.pf-row-value {
+  margin-top: 6rpx;
   font-size: 22rpx;
-  line-height: 1.6;
+  line-height: 1.4;
+  color: var(--m4-ink-3);
+}
+
+.pf-value-granted {
+  color: var(--m4-sea);
+}
+
+.pf-value-denied {
+  color: var(--m4-seal);
+}
+
+.pf-value-unasked,
+.pf-value-unknown {
+  color: var(--m4-ink-3);
+}
+
+.pf-row-hint {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  line-height: 1.75;
+  color: var(--m4-ink-3);
   word-break: break-word;
 }
 
-.profile-setting-btn {
+.pf-row-btn {
   flex-shrink: 0;
   margin: 0 0 0 16rpx;
-  padding: 0 22rpx;
+  min-width: 144rpx;
   min-height: 64rpx;
-  border-radius: 18rpx;
-  font-size: 23rpx;
-  line-height: 1.2;
-}
-
-.profile-setting-btn[disabled] {
-  opacity: 0.6;
-}
-
-/* ---------- 关于 ---------- */
-.profile-about-row {
+  padding: 0 22rpx;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 20rpx 0;
-  border-bottom: 1rpx solid #efe7da;
+  justify-content: center;
+  font-size: 22rpx;
+  line-height: 1.2;
+  letter-spacing: 1rpx;
+  border-radius: var(--m4-r-btn);
 }
 
-.profile-about-row:last-child {
-  border-bottom: none;
-  padding-bottom: 4rpx;
+/* 危险操作只换颜色，文案与二次确认逻辑不动。 */
+.pf-danger {
+  color: var(--m4-seal);
+  border-color: var(--m4-seal);
 }
 
-.profile-about-main {
-  flex: 1;
-  min-width: 0;
-  padding-right: 12rpx;
+.pf-danger[disabled] {
+  opacity: 0.5;
 }
 
-.profile-about-label {
+.pf-row-label {
+  width: 150rpx;
   flex-shrink: 0;
-  color: #746b5f;
-  font-size: 24rpx;
+  font-size: 22rpx;
   line-height: 1.5;
+  color: var(--m4-ink-3);
 }
 
-.profile-about-hint {
-  display: block;
-  margin-top: 6rpx;
-  color: #9a9082;
-  font-size: 21rpx;
-  line-height: 1.5;
-}
-
-.profile-about-value {
+.pf-row-right {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  color: #241f19;
-  font-size: 24rpx;
-  line-height: 1.5;
   text-align: right;
+  font-size: 22rpx;
+  line-height: 1.5;
+  color: var(--m4-ink);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.profile-contact-btn {
-  flex-shrink: 0;
-  margin: 0 0 0 16rpx;
-  padding: 0 24rpx;
-  min-height: 64rpx;
-  border-radius: 18rpx;
-  font-size: 23rpx;
-  line-height: 1.2;
+/* 块标题：保留 section-title 语义锚点（verify_dongao_profile_page.js 依赖），统一手写体 34rpx。 */
+.pf-block .section-title,
+.section-title {
+  font-family: var(--m4-hand);
+  font-size: 34rpx;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 1rpx;
+  color: var(--m4-ink);
 }
 
-@keyframes profile-panel-enter {
-  0% {
-    opacity: 0;
-    transform: translateY(16rpx);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* ============================================================
+   按钮收口：原来两个按钮居中且宽度不一，看着零碎。
+   主次两个按钮统一整宽、同高、同圆角；行内按钮（重新测一测 / 打开历史足迹）保持左对齐小尺寸。
+   ============================================================ */
+.profile-page .pf-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.profile-page .pf-actions > button {
+  width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+  height: 96rpx;
+  line-height: 96rpx;
+  padding: 0;
+  border-radius: 20rpx;
+  font-size: 28rpx;
+  letter-spacing: 1rpx;
+}
+.profile-page .pf-actions > button + button {
+  margin-top: 16rpx;
+}
+.profile-page .pf-actions-inline {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+}
+.profile-page .pf-actions-inline > button {
+  width: auto;
+  min-width: 0;
+  height: 72rpx;
+  line-height: 72rpx;
+  padding: 0 30rpx;
+  border-radius: 999rpx;
+  font-size: 25rpx;
+}
+.profile-page .pf-actions-inline > button + button {
+  margin-top: 0;
+  margin-left: 16rpx;
+}
+
+/* 顶部导航已经写着「我的」，页内再放一个「我的」是重复，去掉后补一点上边距 */
+.profile-page {
+  padding-top: 28rpx;
+}
+
+.profile-page .pf-page-title {
+  font-family: var(--m4-hand);
+  font-size: 52rpx;
+  line-height: 1.4;
+  color: var(--m4-ink);
+  letter-spacing: 1rpx;
+  margin-bottom: 40rpx;
+}
+
+/* ============================================================
+   手账化（2026-11-20）：页眉页码 / 头像拍立得 / 小节编号 / 缝线分隔
+   ============================================================ */
+
+/* 页眉：手写标题 + 页码，像翻开的第 4 页 */
+.pf-pagehead {
+  padding: 36rpx 40rpx 0;
+}
+.pf-pagehead .pf-page-title {
+  padding: 0;
+  margin: 0;
+  font-family: var(--m4-hand);
+  font-size: 56rpx;
+  line-height: 1.35;
+  color: var(--m4-ink);
+  letter-spacing: 2rpx;
+}
+.pf-pagehead-meta {
+  padding-bottom: 6rpx;
+}
+.pf-page-no {
+  font-size: 20rpx;
+  letter-spacing: 2rpx;
+}
+
+/* 页眉下一条缝线，把标题和内容分开，不再靠大片空白 */
+.pf-pagehead {
+  position: relative;
+  padding-bottom: 28rpx;
+}
+.pf-pagehead::after {
+  content: '';
+  position: absolute;
+  left: 40rpx;
+  right: 40rpx;
+  bottom: 0;
+  height: 0;
+  border-top: 2rpx dashed rgba(201, 183, 149, 0.7);
+}
+
+/* 头像：贴上去的小照片，胶带压顶 */
+.pf-avatar-frame {
+  position: relative;
+  flex-shrink: 0;
+  padding: 8rpx 8rpx 18rpx;
+  background-color: var(--m4-paper);
+  background-image: var(--j-paper-card);
+  background-size: 320rpx 320rpx;
+  box-shadow:
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.9),
+    0 2rpx 5rpx rgba(36, 31, 25, 0.08),
+    0 10rpx 20rpx rgba(74, 58, 32, 0.14);
+  transform: rotate(-1.6deg);
+}
+.pf-avatar-frame .pf-avatar,
+.pf-avatar-frame .pf-avatar-picker {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 2rpx;
+  border: 0;
+}
+.pf-avatar-frame .pf-avatar-picker {
+  flex: 0 0 120rpx;
+}
+.pf-avatar-tape {
+  width: 92rpx;
+  height: 28rpx;
+  left: 50%;
+  margin-left: -46rpx;
+  top: -14rpx;
+  transform: rotate(-3deg);
+}
+
+/* 小节编号：01 02 … 手写成目录 */
+.pf-head .j-sec-head {
+  align-items: baseline;
+}
+.pf-head .j-sec-no {
+  min-width: 34rpx;
+  padding-top: 0;
+  color: var(--m4-line-post);
+}
+
+/* 画像条目：铅笔排线填充 + 尺子刻度底 */
+.pf-bar-track {
+  position: relative;
+  border-radius: 0;
+  background-color: rgba(126, 111, 89, 0.1);
+  background-image: repeating-linear-gradient(90deg, rgba(126, 111, 89, 0.24) 0, rgba(126, 111, 89, 0.24) 1rpx, rgba(126, 111, 89, 0) 1rpx, rgba(126, 111, 89, 0) 24rpx);
+}
+.pf-bar-fill {
+  border-radius: 0;
+  background-color: var(--m4-ink);
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0, rgba(255, 255, 255, 0.18) 2rpx, rgba(255, 255, 255, 0) 2rpx, rgba(255, 255, 255, 0) 5rpx);
+}
+.pf-bar-label,
+.pf-bar-score {
+  font-family: var(--m4-serif);
+}
+
+/* 裁切线：设置/关于的行分隔改成缝线，不再用整齐细线 */
+.pf-row {
+  border-bottom: 2rpx dashed rgba(201, 183, 149, 0.55);
+}
+.pf-row:last-child {
+  border-bottom: none;
+}
+
+/* 欢迎回来：一张压了胶带的横线便签 */
+.pf-note {
+  position: relative;
+  margin-top: 12rpx;
+  padding: 30rpx 28rpx 26rpx;
+  border-left: 0;
+  border: 1rpx solid rgba(201, 183, 149, 0.55);
+}
+.pf-note::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -16rpx;
+  width: 120rpx;
+  height: 34rpx;
+  margin-left: -60rpx;
+  background-color: rgba(232, 213, 172, 0.82);
+  background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.32) 0, rgba(255, 255, 255, 0.32) 2rpx, rgba(255, 255, 255, 0) 2rpx, rgba(255, 255, 255, 0) 9rpx);
+  transform: rotate(-2deg);
+}
+
+/* 空画像：一张还没写字的虚线便签 */
+.pf-empty.j-empty {
+  padding: 44rpx 32rpx 40rpx;
+}
+
+/* 成就数字：高光笔划过 */
+.pf-ach-num {
+  padding: 0 6rpx;
+  background-image: linear-gradient(180deg, rgba(255, 253, 248, 0) 58%, rgba(226, 197, 129, 0.42) 58%, rgba(226, 197, 129, 0.42) 92%, rgba(255, 253, 248, 0) 92%);
+}
+
+/* 主按钮加一点压印，和整页纸感一致 */
+.profile-page .m4-cta {
+  box-shadow:
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.14),
+    inset 0 -3rpx 0 rgba(0, 0, 0, 0.16);
+}
+
+/* 海风贴纸：页眉小罗盘 + 空画像罗盘 */
+.pf-page-deco {
+  width: 68rpx;
+  height: 68rpx;
+  margin-right: 4rpx;
+  opacity: 0.66;
+}
+.pf-empty-illu {
+  display: block;
+  width: 112rpx;
+  height: 112rpx;
+  margin: 0 0 14rpx;
+  opacity: 0.6;
 }

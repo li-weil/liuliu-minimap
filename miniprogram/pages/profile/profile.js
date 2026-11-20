@@ -19,7 +19,7 @@ function buildLocationAuthView(authValue) {
     return {
       locationStatus: 'granted',
       locationStatusText: '已允许',
-      locationHintText: '漫步时会用定位记录轨迹和到点距离。',
+      locationHintText: '',
     };
   }
   if (authValue === false) {

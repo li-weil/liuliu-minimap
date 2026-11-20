@@ -31,9 +31,37 @@ function hasMissionRecheckRequired(missionReviews, mission) {
   return !!(review && review.status === 'needs_recheck');
 }
 
+// 邮戳只放「月.日」：支持 2026-11-19 10:30 / 11-19 10:30 / 11月19日 / 11.19 等写法；
+// 解析不到就原样回字符串，空串返回 ''（wxml 侧不渲染邮戳，避免空圈）。
+function formatStampLabel(dateLabel) {
+  const raw = String(dateLabel === undefined || dateLabel === null ? '' : dateLabel).trim();
+  if (!raw || raw === 'undefined' || raw === 'null') {
+    return '';
+  }
+  const isMonthDay = (month, day) => month >= 1 && month <= 12 && day >= 1 && day <= 31;
+  const yearFirst = raw.match(/(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})/);
+  if (yearFirst) {
+    const month = Number(yearFirst[2]);
+    const day = Number(yearFirst[3]);
+    if (isMonthDay(month, day)) {
+      return month + '.' + day;
+    }
+  }
+  const monthDay = raw.match(/(^|\D)(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*[日号]?/);
+  if (monthDay) {
+    const month = Number(monthDay[2]);
+    const day = Number(monthDay[3]);
+    if (isMonthDay(month, day)) {
+      return month + '.' + day;
+    }
+  }
+  return raw;
+}
+
 Component({
   data: {
     missionCards: [],
+    stampLabel: '',
   },
 
   properties: {
@@ -136,6 +164,17 @@ Component({
         };
       });
       this.setData({ missionCards: cards });
+    },
+    // 邮戳短日期：dateLabel 变化时同步；解析失败由 formatStampLabel 回落原字符串
+    dateLabel(value) {
+      this.setData({ stampLabel: formatStampLabel(value) });
+    },
+  },
+
+  lifetimes: {
+    // 首次挂载时 observers 不保证触发，主动算一次（只写 stampLabel 一个字段）
+    attached() {
+      this.setData({ stampLabel: formatStampLabel(this.data.dateLabel) });
     },
   },
 

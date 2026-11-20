@@ -11,15 +11,62 @@ const BUBBLE_PADDING_Y = 14;
 const DIALOG_LINE_HEIGHT = 22;
 const PHOTO_GAP = 12;
 
-// island 主题（东澳岛漫步卡）沿用暖米纸底，只在末段带一点海绿；默认明信片沿用原三色。
-const DEFAULT_ACCENT = '#c96f4a';
 const CARD_THEME_ISLAND = cardLib.CARD_THEME_ISLAND;
-const DEFAULT_PAPER_COLORS = ['#fff6e8', '#f8e8ca', '#f3d9ae'];
-const ISLAND_PAPER_COLORS = ['#fdf7ec', '#f6ecdb', '#e7efe9'];
-// island 在 148 的明信片 header 之下再留一条 40px「海图带」，专放坐标 / 浪花 / 灯塔。
-const ISLAND_HEADER_EXTRA = 40;
-// 统计行单独占高度预算，避免压住正文与 footer。
-const ISLAND_STATS_HEIGHT = 30;
+const M4_SERIF_FONT = '"Songti SC", "STSong", "SimSun", serif';
+const M4_SANS_FONT = 'sans-serif';
+
+// M4 记录卡 V2「明信片背面」：纸白卡面 + 左右两栏 + 邮票位 + 地址栏，仅 island 主题使用。
+// 口径：.tmp/m4-b-rules.md §3 B 记录卡；当前形态：明信片背面（左留言 / 右小猫66 + 邮票）。
+const ISLAND_BACK = {
+  paper: '#fffdf7',
+  paperTextureAlpha: 0.08,
+  border: '#d9ccb5',
+  borderWidth: 1.5,
+  outerRim: 'rgba(36, 31, 25, 0.1)',
+  radius: 6,
+  inset: 1,
+  ink: '#171310',
+  noteInk: '#4a4136',
+  inkSoft: '#9a9082',
+  sea: '#2f6f6a',
+  linePost: '#c9b795',
+  midLine: '#ddd0b8',
+  addressLine: 'rgba(36, 31, 25, 0.1)',
+  stampFallback: '#f7f1e4',
+  stampTexture: '/assets/textures/paper-02.jpg',
+  seal: '#a55449',
+  padLeft: 14,
+  padRight: 12,
+  padTop: 16,
+  padBottom: 14,
+  rightColumnWidth: 122,
+  columnGap: 12,
+  stampWidth: 52,
+  stampHeight: 62,
+  stampBorder: 2,
+  stampPadding: 3,
+  noteFontSize: 19,
+  noteLineHeight: 34,
+  companionFontSize: 18,
+  companionLineHeight: 32,
+  noteMaxLines: 7,
+  companionMaxLines: 5,
+  companionFallback: '66 轻轻跟在一旁，把你停下来注视的那一刻也记在了心里。',
+  titleFontSize: 12,
+  titleLineHeight: 16,
+  titleToTextGap: 10,
+  titleLetterSpacing: 1.2,
+  signatureFontSize: 11,
+  signatureLetterSpacing: 0.8,
+  addressFontSize: 10,
+  addressLineHeight: 16,
+  addressMinPitch: 30,
+  addressLabelWidth: 22,
+  dividerDash: [4, 4],
+  midDash: [5, 5],
+  entryGap: 22,
+  sectionGap: 14,
+};
 
 function drawPerforationEdge(ctx, x, y, width, height, radius = 3.2, gap = 6.4) {
   const countX = Math.max(2, Math.floor(width / gap));
@@ -97,7 +144,7 @@ function splitTextToLines(ctx, text, maxWidth) {
   return lines;
 }
 
-// 长文本按纸面可用宽度裁剪，超宽补省略号（island 的坐标/统计/地点文案用）。
+// 单行值按可用宽度裁剪，超宽补省略号（地址栏点位 / 片区 / 时间 / 坐标用）。
 function clipTextToWidth(ctx, text, maxWidth) {
   const value = String(text || '');
   if (!value || ctx.measureText(value).width <= maxWidth) {
@@ -113,6 +160,126 @@ function clipTextToWidth(ctx, text, maxWidth) {
     result = next;
   }
   return result ? result + '…' : '';
+}
+
+// 带字距的标题 / 落款裁剪：按「字宽 + 字距」累计，避免 fillTextWithSpacing 撑出栏宽。
+// font 必须显式传入，避免沿用上一步的正文大字号量出偏宽的文本（真机曾因此误截断落款）。
+function clipTextWithSpacing(ctx, text, maxWidth, spacing, font) {
+  const chars = [...String(text || '')];
+  if (!chars.length) {
+    return '';
+  }
+  if (font) {
+    ctx.font = font;
+  }
+  let width = 0;
+  let count = 0;
+  while (count < chars.length) {
+    const nextWidth = width + ctx.measureText(chars[count]).width + (count < chars.length - 1 ? spacing : 0);
+    if (nextWidth > maxWidth) {
+      break;
+    }
+    width = nextWidth;
+    count += 1;
+  }
+  if (count === chars.length) {
+    return chars.join('');
+  }
+  const ellipsisWidth = ctx.measureText('…').width;
+  while (count > 0 && width + ellipsisWidth > maxWidth) {
+    width -= ctx.measureText(chars[count - 1]).width + spacing;
+    count -= 1;
+  }
+  return chars.slice(0, count).join('') + '…';
+}
+
+// 中文避头尾：下一行不能以这些标点开头 / 上一行不能以这些括号收尾。
+const ISLAND_NO_LINE_START = '，。、；：！？）】》」』…·,.!?;:)';
+const ISLAND_NO_LINE_END = '（【《「『(';
+
+// island 留言专用折行：在默认折行上补避头点处理，默认明信片仍用 splitTextToLines。
+function splitIslandLines(ctx, text, maxWidth) {
+  const value = String(text || '').trim();
+  if (!value) {
+    return [];
+  }
+  const paragraphs = value.split(/\n+/).map((item) => item.trim()).filter(Boolean);
+  const lines = [];
+  paragraphs.forEach((paragraph) => {
+    const chars = [...paragraph];
+    let current = '';
+    chars.forEach((char) => {
+      const next = current + char;
+      if (current && ctx.measureText(next).width > maxWidth) {
+        if (ISLAND_NO_LINE_START.indexOf(char) > -1) {
+          // 标点吊在行尾：允许这一行轻微超宽，避免下一行以标点开头。
+          lines.push(next);
+          current = '';
+          return;
+        }
+        const lastChar = current[current.length - 1];
+        if (ISLAND_NO_LINE_END.indexOf(lastChar) > -1) {
+          lines.push(current.slice(0, -1));
+          current = lastChar + char;
+          return;
+        }
+        lines.push(current);
+        current = char;
+        return;
+      }
+      current = next;
+    });
+    if (current) {
+      lines.push(current);
+    }
+  });
+  return lines;
+}
+
+// 留言按行数上限截断，最后一行补省略号，不允许撑破卡面。
+function layoutClippedLines(ctx, text, maxWidth, font, maxLines) {
+  ctx.font = font;
+  const lines = splitIslandLines(ctx, String(text || ''), maxWidth);
+  if (!lines.length) {
+    return [];
+  }
+  if (lines.length <= maxLines) {
+    return lines;
+  }
+  const clipped = lines.slice(0, maxLines);
+  let last = clipped[maxLines - 1];
+  while (last && ctx.measureText(last + '…').width > maxWidth) {
+    last = last.slice(0, -1);
+  }
+  clipped[maxLines - 1] = last + '…';
+  return clipped;
+}
+
+// 点位 → 片区：island 卡片按需加载一次点位目录；目录加载失败就不显示片区，不抛错。
+let islandAreaNameIndex = null;
+function findIslandAreaName(spotName) {
+  const name = String(spotName || '').trim();
+  if (!name) {
+    return '';
+  }
+  if (!islandAreaNameIndex) {
+    islandAreaNameIndex = {};
+    try {
+      const spotLib = require('../../utils/dongao-spots');
+      spotLib.listAllSpots().forEach((spot) => {
+        islandAreaNameIndex[spot.name] = spot.areaName;
+      });
+    } catch (error) {
+      islandAreaNameIndex = {};
+    }
+  }
+  return islandAreaNameIndex[name] || '';
+}
+
+// dateLabel 形如「2026-11-19 21:03」：地址栏时间取时分，缺时间时退回时段文案。
+function formatIslandClock(dateLabel) {
+  const match = String(dateLabel || '').match(/(\d{1,2}):(\d{2})/);
+  return match ? match[1].padStart(2, '0') + ':' + match[2] : '';
 }
 
 function buildFont(size, family = 'sans-serif', weight = '') {
@@ -311,6 +478,8 @@ Component({
       this.renderTimer = null;
       this.renderToken = 0;
       this.lastRenderKey = '';
+      this.islandStampTexture = null;
+      this.islandStampTextureLoaded = false;
     },
     ready() {
       this.initCanvas();
@@ -363,29 +532,6 @@ Component({
 
     isIslandTheme() {
       return this.data.theme === CARD_THEME_ISLAND;
-    },
-
-    // header 高度的唯一出口：默认 148，island 追加 40px 海图带；cardHeight / 正文起点 / header 几何都用它。
-    resolveHeaderHeight() {
-      return this.isIslandTheme() ? HEADER_HEIGHT + ISLAND_HEADER_EXTRA : HEADER_HEIGHT;
-    },
-
-    // accent 统一出口：调用方显式 accentColor 优先；island 取时段 accent，默认回退 #c96f4a。
-    resolveCardAccent() {
-      const accentColor = this.data.accentColor;
-      if (accentColor) {
-        return accentColor;
-      }
-      return this.isIslandTheme() ? cardLib.resolveIslandAccent(this.data.period).accent : DEFAULT_ACCENT;
-    },
-
-    buildIslandStats() {
-      return cardLib.formatCardStats({
-        durationMs: this.data.duration,
-        distanceMeters: this.data.distance,
-        checkedCount: this.data.checkedCount,
-        missionTotalCount: this.data.missionTotal,
-      });
     },
 
     initCanvas() {
@@ -451,15 +597,14 @@ Component({
 
     drawPaperBackground(width, height) {
       const ctx = this.ctx;
-      const paperColors = this.isIslandTheme() ? ISLAND_PAPER_COLORS : DEFAULT_PAPER_COLORS;
       ctx.save();
       roundRect(ctx, 0, 0, width, height, 24);
       ctx.clip();
 
       const baseGradient = ctx.createLinearGradient(0, 0, width, height);
-      baseGradient.addColorStop(0, paperColors[0]);
-      baseGradient.addColorStop(0.5, paperColors[1]);
-      baseGradient.addColorStop(1, paperColors[2]);
+      baseGradient.addColorStop(0, '#fff6e8');
+      baseGradient.addColorStop(0.5, '#f8e8ca');
+      baseGradient.addColorStop(1, '#f3d9ae');
       ctx.fillStyle = baseGradient;
       ctx.fillRect(0, 0, width, height);
 
@@ -648,7 +793,7 @@ Component({
       ctx.restore();
     },
 
-    drawInkStamp({ x, y, radius = 22, color = 'rgba(195, 87, 58, 0.72)', text = 'CITY WALK', fontSize = 11 }) {
+    drawInkStamp({ x, y, radius = 22, color = 'rgba(195, 87, 58, 0.72)', text = 'CITY WALK' }) {
       const ctx = this.ctx;
       ctx.save();
       ctx.translate(x, y);
@@ -662,7 +807,7 @@ Component({
       ctx.arc(0, 0, radius - 5, 0, Math.PI * 2);
       ctx.stroke();
       ctx.fillStyle = color;
-      ctx.font = 'bold ' + fontSize + 'px sans-serif';
+      ctx.font = 'bold 11px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(text, 0, 1);
@@ -673,12 +818,10 @@ Component({
 
     drawHeader(width, accentColor) {
       const ctx = this.ctx;
-      const isIsland = this.isIslandTheme();
-      const headerHeight = this.resolveHeaderHeight();
       ctx.save();
 
-      roundRect(ctx, 18, 18, width - 36, headerHeight - 20, 20);
-      const headerGradient = ctx.createLinearGradient(18, 18, width - 18, headerHeight);
+      roundRect(ctx, 18, 18, width - 36, HEADER_HEIGHT - 20, 20);
+      const headerGradient = ctx.createLinearGradient(18, 18, width - 18, HEADER_HEIGHT);
       headerGradient.addColorStop(0, 'rgba(255,255,255,0.72)');
       headerGradient.addColorStop(1, 'rgba(255,241,214,0.46)');
       ctx.fillStyle = headerGradient;
@@ -687,7 +830,7 @@ Component({
       this.drawAddressBlock(width);
 
       ctx.fillStyle = '#8e6b47';
-      ctx.font = '12px "ZCOOL XiaoWei", serif';
+      ctx.font = '12px "Songti SC", "STSong", "SimSun", serif';
       ctx.fillText('66 陪你记录这一站', 96, 42);
 
       ctx.fillStyle = '#1f1b16';
@@ -698,7 +841,7 @@ Component({
       });
 
       ctx.fillStyle = 'rgba(74, 57, 43, 0.74)';
-      ctx.font = '12px "ZCOOL XiaoWei", serif';
+      ctx.font = '12px "Songti SC", "STSong", "SimSun", serif';
       const missionLines = splitTextToLines(ctx, this.data.mission || '打卡任务', 174).slice(0, 2);
       ctx.fillText('任务：', 96, 116);
       missionLines.forEach((line, index) => {
@@ -709,25 +852,13 @@ Component({
       this.drawRoutingMarks(width);
       this.drawPaw(108, 108, 0.7, 'rgba(207, 131, 91, 0.24)');
       this.drawPaw(132, 102, 0.55, 'rgba(207, 131, 91, 0.18)');
-      if (!isIsland) {
-        this.drawSparkle(width - 26, 34, 5, 'rgba(201, 111, 74, 0.48)');
-      }
+      this.drawSparkle(width - 26, 34, 5, 'rgba(201, 111, 74, 0.48)');
       this.drawSparkle(width - 36, 100, 4, 'rgba(141, 106, 73, 0.32)');
       this.drawTape(108, 24, 38, 12, -0.12, 'rgba(255, 243, 201, 0.72)');
       this.drawTape(width - 48, 22, 42, 12, 0.1, 'rgba(255, 238, 207, 0.68)');
-      this.drawMailBadge({ x: width - 66, y: 84, text: isIsland ? '东澳' : 'LINE 66', color: isIsland ? accentColor : '#4f80bd', rotation: -0.95, width: 76, height: 28 });
-      this.drawMailBadge({ x: width - 122, y: 54, text: isIsland ? 'ISLAND' : 'AIR', color: isIsland ? accentColor : '#7f69ae', rotation: -0.28, width: 48, height: 24 });
-      this.drawInkStamp({ x: 116, y: 40, radius: 21, text: isIsland ? 'DONGAO' : 'POST', fontSize: isIsland ? 7 : 11 });
-
-      if (isIsland) {
-        // 40px 海图带（y = headerHeight-40 .. headerHeight）里只放三样，互不重叠：
-        // 左：坐标标记；中：短浪花；右：灯塔。贝壳不放进挤满的 header，直接省略。
-        if (String(this.data.coordinateLabel || '').trim()) {
-          this.drawIslandCoordinate(22, headerHeight - 14, accentColor);
-        }
-        this.drawIslandShortWave(accentColor, headerHeight);
-        this.drawIslandLighthouse(width - 42, headerHeight - 6, 32, accentColor);
-      }
+      this.drawMailBadge({ x: width - 66, y: 84, text: 'LINE 66', color: '#4f80bd', rotation: -0.95, width: 76, height: 28 });
+      this.drawMailBadge({ x: width - 122, y: 54, text: 'AIR', color: '#7f69ae', rotation: -0.28, width: 48, height: 24 });
+      this.drawInkStamp({ x: 116, y: 40, radius: 21, text: 'POST' });
 
       ctx.restore();
     },
@@ -995,7 +1126,6 @@ Component({
 
     drawFooter(width, dateText) {
       const ctx = this.ctx;
-      const isIsland = this.isIslandTheme();
       const footerY = this.cardHeight - 34;
 
       ctx.save();
@@ -1015,16 +1145,13 @@ Component({
       ctx.stroke();
       ctx.fillStyle = '#7e6144';
       ctx.font = 'bold 9px monospace';
-      ctx.fillText(isIsland ? '东澳岛' : 'BY AIR', width - 105, footerY + 5);
+      ctx.fillText('BY AIR', width - 105, footerY + 5);
 
       ctx.fillStyle = 'rgba(99, 75, 54, 0.78)';
-      ctx.font = '11px "ZCOOL XiaoWei", serif';
-      const locationText = isIsland
-        ? clipTextToWidth(ctx, this.data.locationName || this.data.spotName || '东澳岛', width - 118 - SIDE_PADDING - 114 - 6)
-        : (this.data.locationName || '城市街角');
-      ctx.fillText(locationText, SIDE_PADDING + 114, footerY + 3);
+      ctx.font = '11px "Songti SC", "STSong", "SimSun", serif';
+      ctx.fillText(this.data.locationName || '城市街角', SIDE_PADDING + 114, footerY + 3);
       ctx.font = '11px "ZCOOL KuaiLe", sans-serif';
-      fillTextWithSpacing(ctx, isIsland ? '遛遛东澳 · 漫步记录' : '66 陪伴记录卡', SIDE_PADDING, footerY + 23, 0.7);
+      fillTextWithSpacing(ctx, '66 陪伴记录卡', SIDE_PADDING, footerY + 23, 0.7);
       this.drawFishbone(width - 112, footerY + 10, 'rgba(193, 136, 84, 0.55)');
       this.drawSparkle(width - 144, footerY + 2, 3.6, 'rgba(201, 111, 74, 0.32)');
       this.drawMailBadge({ x: width - 74, y: footerY + 8, text: 'SORT', color: '#4d78b0', rotation: -0.14, width: 42, height: 18 });
@@ -1032,133 +1159,423 @@ Component({
       ctx.restore();
     },
 
-    // —— island 主题矢量元素（全部 canvas 绘制，不引入图片素材）——
+    // —— M4 记录卡 V2「明信片背面」：仅 island 主题使用，默认明信片一行都不走 ——
 
-    // 卡片底部 2 条弧形浪花：低透明度 accent 描边，压在 footer 之下，不遮挡文字。
-    drawIslandWaveLines(width, height, accentColor) {
-      const ctx = this.ctx;
-      ctx.save();
-      roundRect(ctx, 0, 0, width, height, 24);
-      ctx.clip();
-      ctx.strokeStyle = accentColor;
-      ctx.globalAlpha = 0.3;
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.moveTo(26, height - 9);
-      ctx.quadraticCurveTo(width * 0.28, height - 17, width * 0.5, height - 9);
-      ctx.quadraticCurveTo(width * 0.72, height - 1, width - 26, height - 9);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(34, height - 4);
-      ctx.quadraticCurveTo(width * 0.3, height - 11, width * 0.52, height - 4);
-      ctx.quadraticCurveTo(width * 0.74, height + 3, width - 34, height - 4);
-      ctx.stroke();
-      ctx.restore();
+    resolveIslandStampSerial() {
+      const dateText = formatCardDate(this.data.dateLabel);
+      return dateText ? dateText.slice(5) : '';
     },
 
-    // 海图带中段的 1 条短浪花，落在 x 150..240，中线 headerHeight-20。
-    drawIslandShortWave(accentColor, headerHeight) {
-      const ctx = this.ctx;
-      const y = headerHeight - 20;
-      ctx.save();
-      ctx.strokeStyle = accentColor;
-      ctx.globalAlpha = 0.4;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(150, y);
-      ctx.quadraticCurveTo(165, y - 5, 180, y);
-      ctx.quadraticCurveTo(195, y + 5, 210, y);
-      ctx.quadraticCurveTo(225, y - 5, 240, y);
-      ctx.stroke();
-      ctx.restore();
+    // 邮票位纹理：直接按代码包绝对路径加载（canvas Image 不吃 getImageInfo 返回的相对路径），
+    // 失败降级成纯色，不允许白屏或抛错。
+    async loadIslandStampTexture() {
+      if (this.islandStampTextureLoaded) {
+        return this.islandStampTexture;
+      }
+      this.islandStampTextureLoaded = true;
+      this.islandStampTexture = null;
+      try {
+        const info = await getImageInfo(ISLAND_BACK.stampTexture);
+        const image = this.canvasNode.createImage();
+        await new Promise((resolve, reject) => {
+          image.onload = resolve;
+          image.onerror = reject;
+          image.src = ISLAND_BACK.stampTexture;
+        });
+        this.islandStampTexture = { image, width: info.width, height: info.height };
+      } catch (error) {
+        this.islandStampTexture = null;
+      }
+      return this.islandStampTexture;
     },
 
-    // 灯塔：海图带右端的海岛地标，塔身梯形 + 塔顶横条 + 灯室 + 一道朝右上的光束。
-    drawIslandLighthouse(centerX, baseY, height, accentColor) {
-      const ctx = this.ctx;
-      const towerHeight = clamp(height, 30, 34);
-      const topY = baseY - towerHeight;
-      const baseHalf = 6;
-      const topHalf = 3;
-      const lampY = topY + 5;
-      ctx.save();
-      // 光束只朝右上，收在海图带内，不压地址块。
-      ctx.fillStyle = accentColor;
-      ctx.globalAlpha = 0.14;
-      ctx.beginPath();
-      ctx.moveTo(centerX + 1, lampY);
-      ctx.lineTo(centerX + 18, topY - 2);
-      ctx.lineTo(centerX + 18, lampY + 8);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.globalAlpha = 0.62;
-      ctx.strokeStyle = accentColor;
-      ctx.lineWidth = 1.1;
-      // 塔身梯形
-      ctx.beginPath();
-      ctx.moveTo(centerX - baseHalf, baseY);
-      ctx.lineTo(centerX - topHalf, topY + 7);
-      ctx.lineTo(centerX + topHalf, topY + 7);
-      ctx.lineTo(centerX + baseHalf, baseY);
-      ctx.closePath();
-      ctx.stroke();
-      // 塔顶横条
-      ctx.beginPath();
-      ctx.moveTo(centerX - topHalf - 2, topY + 7);
-      ctx.lineTo(centerX + topHalf + 2, topY + 7);
-      ctx.stroke();
-      // 灯室
-      ctx.beginPath();
-      ctx.moveTo(centerX - topHalf - 1, topY);
-      ctx.lineTo(centerX + topHalf + 1, topY);
-      ctx.lineTo(centerX + topHalf, topY + 7);
-      ctx.lineTo(centerX - topHalf, topY + 7);
-      ctx.closePath();
-      ctx.stroke();
-      // 塔基
-      ctx.beginPath();
-      ctx.moveTo(centerX - baseHalf - 1, baseY);
-      ctx.lineTo(centerX + baseHalf + 1, baseY);
-      ctx.stroke();
-      ctx.restore();
-    },
-
-    // 坐标标记：header 左上角的经纬度小字；没传 coordinateLabel 时整块省略。
-    drawIslandCoordinate(x, y, accentColor) {
-      const label = String(this.data.coordinateLabel || '').trim();
-      if (!label) {
+    async exportCardImage(token, width) {
+      if (this.renderToken !== token) {
         return;
       }
+      const tempResult = await canvasToTempFilePath(this, this.canvasNode, width, this.cardHeight);
+      if (this.renderToken !== token) {
+        return;
+      }
+      this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      this.setData({
+        imageSrc: tempResult.tempFilePath,
+        isRendering: false,
+      });
+      this.triggerEvent('generated', {
+        tempFilePath: tempResult.tempFilePath,
+        mission: this.data.mission,
+      });
+    },
+
+    async renderIslandCardBack(width, token) {
+      const entries = this.buildRenderEntries();
+      const texture = await this.loadIslandStampTexture();
+      if (this.renderToken !== token) {
+        return;
+      }
+      const layout = this.buildIslandBackLayout(width, entries);
+      this.cardHeight = layout.height + ISLAND_BACK.inset * 2;
+      const dpr = this.dpr || 2;
+      this.canvasNode.width = width * dpr;
+      this.canvasNode.height = this.cardHeight * dpr;
+      this.ctx.scale(dpr, dpr);
+      this.ctx.clearRect(0, 0, width, this.cardHeight);
+      this.drawIslandCardBack(layout, texture);
+      await this.exportCardImage(token, width);
+    },
+
+    // 右栏四行地址：点位 / 片区 / 时间 / 坐标，值只用现有 props + 点位目录，不编造。
+    buildIslandAddressRows(rightX, rightWidth, top, minPitch) {
       const ctx = this.ctx;
+      const valueFont = buildFont(ISLAND_BACK.addressFontSize, M4_SANS_FONT);
+      ctx.font = valueFont;
+      const labelWidth = ISLAND_BACK.addressLabelWidth;
+      const valueX = rightX + labelWidth;
+      const valueWidth = rightWidth - labelWidth;
+      const spotName = String(this.data.spotName || this.data.locationName || '').trim();
+      const areaName = findIslandAreaName(spotName) || findIslandAreaName(this.data.locationName) || '';
+      const dateText = formatCardDate(this.data.dateLabel);
+      const clock = formatIslandClock(this.data.dateLabel)
+        || (this.data.period ? cardLib.resolveIslandAccent(this.data.period).label : '');
+      const coordinateParts = String(this.data.coordinateLabel || '').trim().split(/\s+/).filter(Boolean);
+      const rows = [
+        { label: '点位', lines: [spotName || '—'] },
+        { label: '片区', lines: [areaName || '—'] },
+        { label: '时间', lines: [clock ? dateText.slice(5) + ' ' + clock : dateText] },
+        {
+          label: '坐标',
+          lines: coordinateParts.length >= 2
+            ? [coordinateParts[0], coordinateParts.slice(1).join(' ')]
+            : [coordinateParts[0] || '—'],
+        },
+      ];
+      const pitch = Number.isFinite(minPitch) ? minPitch : ISLAND_BACK.addressMinPitch;
+      let cursor = top;
+      return rows.map((row) => {
+        const lines = row.lines.map((line) => clipTextToWidth(ctx, line, valueWidth));
+        const lineYs = lines.map((line, index) => cursor + 12 + index * ISLAND_BACK.addressLineHeight);
+        const rowHeight = Math.max(pitch, lines.length * ISLAND_BACK.addressLineHeight + 14);
+        const underlineY = cursor + rowHeight - 10;
+        const result = {
+          label: row.label,
+          labelX: rightX,
+          labelY: cursor + 12,
+          valueX,
+          lines,
+          lineYs,
+          underlineY,
+          width: rightWidth,
+        };
+        cursor += rowHeight;
+        return result;
+      });
+    },
+
+    buildIslandBackLayout(width, entries) {
+      const ctx = this.ctx;
+      const inset = ISLAND_BACK.inset;
+      const cardWidth = width - inset * 2;
+      const leftX = ISLAND_BACK.padLeft;
+      const midX = cardWidth - ISLAND_BACK.rightColumnWidth;
+      const leftWidth = midX - ISLAND_BACK.columnGap - leftX;
+      const rightX = midX + ISLAND_BACK.columnGap;
+      const rightWidth = cardWidth - ISLAND_BACK.padRight - rightX;
+      const top = ISLAND_BACK.padTop;
+      const titleFont = buildFont(ISLAND_BACK.titleFontSize, M4_SANS_FONT);
+      const noteFont = buildFont(ISLAND_BACK.noteFontSize, M4_SERIF_FONT);
+      const companionFont = buildFont(ISLAND_BACK.companionFontSize, M4_SERIF_FONT);
+      const dateText = formatCardDate(this.data.dateLabel);
+      const placeholder = String(this.data.placeholderText || '').trim() || '今天先把这一刻留给自己。';
+
+      let cursor = top;
+      const blocks = entries.map((entry, index) => {
+        ctx.font = titleFont;
+        const rawMemberTitle = entry.userLabel === '我的记录' ? '今天留下的字' : (entry.userLabel || '今天留下的字');
+        const memberTitle = clipTextWithSpacing(ctx, rawMemberTitle, leftWidth, ISLAND_BACK.titleLetterSpacing, titleFont);
+        const catTitle = clipTextWithSpacing(ctx, entry.catLabel || '小猫66 的记录', leftWidth, ISLAND_BACK.titleLetterSpacing, titleFont);
+        const noteLines = layoutClippedLines(
+          ctx,
+          String(entry.noteText || '').trim() || placeholder,
+          leftWidth,
+          noteFont,
+          ISLAND_BACK.noteMaxLines
+        );
+        const companionLines = layoutClippedLines(
+          ctx,
+          String(entry.companionNote || '').trim() || ISLAND_BACK.companionFallback,
+          leftWidth,
+          companionFont,
+          ISLAND_BACK.companionMaxLines
+        );
+        const block = {
+          memberTitle,
+          catTitle,
+          noteLines,
+          companionLines,
+          memberTitleY: cursor + 12,
+          noteLineYs: [],
+          dividerY: 0,
+          catTitleY: 0,
+          companionLineYs: [],
+        };
+        cursor += ISLAND_BACK.titleLineHeight + ISLAND_BACK.titleToTextGap;
+        block.noteLineYs = noteLines.map((line, lineIndex) => (
+          cursor + ISLAND_BACK.noteFontSize + lineIndex * ISLAND_BACK.noteLineHeight
+        ));
+        cursor += (noteLines.length - 1) * ISLAND_BACK.noteLineHeight + ISLAND_BACK.noteFontSize + 6;
+        block.dividerY = cursor + ISLAND_BACK.sectionGap;
+        cursor = block.dividerY + 2 + ISLAND_BACK.sectionGap;
+        block.catTitleY = cursor + 12;
+        cursor += ISLAND_BACK.titleLineHeight + ISLAND_BACK.titleToTextGap;
+        block.companionLineYs = companionLines.map((line, lineIndex) => (
+          cursor + ISLAND_BACK.companionFontSize + lineIndex * ISLAND_BACK.companionLineHeight
+        ));
+        cursor += (companionLines.length - 1) * ISLAND_BACK.companionLineHeight + ISLAND_BACK.companionFontSize + 6;
+        if (index < entries.length - 1) {
+          cursor += ISLAND_BACK.entryGap;
+        }
+        return block;
+      });
+
+      const leftBottom = cursor;
+
+      const stamp = {
+        x: rightX,
+        y: top,
+        width: ISLAND_BACK.stampWidth,
+        height: ISLAND_BACK.stampHeight,
+      };
+      const rowsTop = stamp.y + stamp.height + 16;
+      const signatureFont = buildFont(ISLAND_BACK.signatureFontSize, M4_SANS_FONT);
+      const signature = clipTextWithSpacing(
+        ctx,
+        dateText.slice(5) + '　东澳岛',
+        rightWidth,
+        ISLAND_BACK.signatureLetterSpacing,
+        signatureFont
+      );
+      const naturalRows = this.buildIslandAddressRows(rightX, rightWidth, rowsTop, ISLAND_BACK.addressMinPitch);
+      const naturalRowsBottom = naturalRows.length ? naturalRows[naturalRows.length - 1].underlineY : rowsTop;
+      // 落款占底部 28px（11px 字 + 与下划线间距），两栏取较高者定卡高。
+      const rightNaturalBottom = naturalRowsBottom + 28;
+      let contentBottom = Math.max(leftBottom, rightNaturalBottom);
+      let rows = naturalRows;
+      if (contentBottom > rightNaturalBottom) {
+        const available = contentBottom - 28 - rowsTop;
+        const naturalHeight = naturalRowsBottom - rowsTop;
+        if (available > naturalHeight) {
+          const pitch = available / naturalRows.length;
+          if (pitch > ISLAND_BACK.addressMinPitch) {
+            rows = this.buildIslandAddressRows(rightX, rightWidth, rowsTop, pitch);
+            const filledBottom = rows[rows.length - 1].underlineY;
+            if (filledBottom + 28 > contentBottom) {
+              contentBottom = filledBottom + 28;
+            }
+          }
+        }
+      }
+      const signatureY = contentBottom - 4;
+      const height = contentBottom + ISLAND_BACK.padBottom;
+
+      return {
+        width: cardWidth,
+        height,
+        contentBottom,
+        left: { x: leftX, width: leftWidth, blocks },
+        divider: { x: midX, top: 12, bottom: height - 12 },
+        right: {
+          x: rightX,
+          width: rightWidth,
+          stamp,
+          rows,
+          signature,
+          signatureX: rightX,
+          signatureY,
+        },
+      };
+    },
+
+    drawIslandCardBack(layout, texture) {
+      const ctx = this.ctx;
+      const inset = ISLAND_BACK.inset;
+      const totalWidth = layout.width + inset * 2;
+      const totalHeight = layout.height + inset * 2;
+      const radius = ISLAND_BACK.radius;
+
+      // 外侧 1px 硬纸边（偏移 1px，不画模糊阴影）。
+      roundRect(ctx, 0.5, 0.5, totalWidth - 1, totalHeight - 1, radius + 1);
+      ctx.strokeStyle = ISLAND_BACK.outerRim;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
       ctx.save();
-      ctx.fillStyle = accentColor;
-      ctx.globalAlpha = 0.78;
-      ctx.beginPath();
-      ctx.arc(x - 8, y - 3, 1.6, 0, Math.PI * 2);
+      ctx.translate(inset, inset);
+
+      // 纸白卡面。
+      roundRect(ctx, 0, 0, layout.width, layout.height, radius);
+      ctx.fillStyle = ISLAND_BACK.paper;
       ctx.fill();
-      ctx.font = '9px monospace';
-      ctx.textAlign = 'start';
-      ctx.textBaseline = 'alphabetic';
-      ctx.fillText(clipTextToWidth(ctx, label, 200), x, y);
+
+      // 整卡极淡纸纹理（0.08 透明度，覆盖铺满，失败时不铺）。
+      if (texture && texture.image) {
+        ctx.save();
+        roundRect(ctx, 0, 0, layout.width, layout.height, radius);
+        ctx.clip();
+        const imageWidth = Number(texture.width) || 1;
+        const imageHeight = Number(texture.height) || 1;
+        const coverScale = Math.max(layout.width / imageWidth, layout.height / imageHeight);
+        const drawWidth = imageWidth * coverScale;
+        const drawHeight = imageHeight * coverScale;
+        ctx.globalAlpha = ISLAND_BACK.paperTextureAlpha;
+        ctx.drawImage(
+          texture.image,
+          (layout.width - drawWidth) / 2,
+          (layout.height - drawHeight) / 2,
+          drawWidth,
+          drawHeight
+        );
+        ctx.globalAlpha = 1;
+        ctx.restore();
+      }
+
+      // 1.5px 纸边（内描，颜色加深后卡片才「浮起来」）。
+      roundRect(
+        ctx,
+        ISLAND_BACK.borderWidth / 2,
+        ISLAND_BACK.borderWidth / 2,
+        layout.width - ISLAND_BACK.borderWidth,
+        layout.height - ISLAND_BACK.borderWidth,
+        radius
+      );
+      ctx.strokeStyle = ISLAND_BACK.border;
+      ctx.lineWidth = ISLAND_BACK.borderWidth;
+      ctx.stroke();
+
+      this.drawIslandColumnDivider(layout);
+      this.drawIslandLetter(layout);
+      this.drawIslandStamp(layout.right.stamp, texture);
+      this.drawIslandAddress(layout.right.rows);
+      this.drawIslandSignature(layout.right);
       ctx.restore();
     },
 
-    // 统计行：正文与 footer 之间，靠 ISLAND_STATS_HEIGHT 的额外高度单独占一行。
-    drawIslandStats(width, items, accentColor) {
+    drawIslandColumnDivider(layout) {
       const ctx = this.ctx;
-      const text = (Array.isArray(items) ? items : []).join('  ·  ');
-      if (!text) {
-        return;
-      }
-      const footerY = this.cardHeight - 34;
       ctx.save();
-      ctx.fillStyle = accentColor;
-      ctx.globalAlpha = 0.9;
-      ctx.font = '10px monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'alphabetic';
-      ctx.fillText(clipTextToWidth(ctx, text, width - SIDE_PADDING * 2), width / 2, footerY - 22);
+      ctx.setLineDash(ISLAND_BACK.midDash);
+      ctx.strokeStyle = ISLAND_BACK.midLine;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(layout.divider.x, layout.divider.top);
+      ctx.lineTo(layout.divider.x, layout.divider.bottom);
+      ctx.stroke();
+      ctx.restore();
+    },
+
+    // 左栏：今天留下的字 → 用户记录 → 点线 → 小猫66 的记录 → AI 回话 → 落款。
+    drawIslandLetter(layout) {
+      const ctx = this.ctx;
+      const left = layout.left;
+      const titleFont = buildFont(ISLAND_BACK.titleFontSize, M4_SANS_FONT);
+      const noteFont = buildFont(ISLAND_BACK.noteFontSize, M4_SERIF_FONT);
+      const companionFont = buildFont(ISLAND_BACK.companionFontSize, M4_SERIF_FONT);
+      ctx.save();
+      left.blocks.forEach((block) => {
+        ctx.fillStyle = ISLAND_BACK.inkSoft;
+        ctx.font = titleFont;
+        fillTextWithSpacing(ctx, block.memberTitle, left.x, block.memberTitleY, ISLAND_BACK.titleLetterSpacing);
+        ctx.fillStyle = ISLAND_BACK.ink;
+        ctx.font = noteFont;
+        block.noteLines.forEach((line, index) => {
+          ctx.fillText(line, left.x, block.noteLineYs[index]);
+        });
+
+        ctx.save();
+        ctx.setLineDash(ISLAND_BACK.dividerDash);
+        ctx.strokeStyle = ISLAND_BACK.linePost;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(left.x, block.dividerY);
+        ctx.lineTo(left.x + left.width, block.dividerY);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = ISLAND_BACK.sea;
+        ctx.font = titleFont;
+        fillTextWithSpacing(ctx, block.catTitle, left.x, block.catTitleY, ISLAND_BACK.titleLetterSpacing);
+        ctx.fillStyle = ISLAND_BACK.noteInk;
+        ctx.font = companionFont;
+        block.companionLines.forEach((line, index) => {
+          ctx.fillText(line, left.x, block.companionLineYs[index]);
+        });
+      });
+      ctx.restore();
+    },
+
+    // 落款：移到右栏底部，与卡面底线对齐。
+    drawIslandSignature(right) {
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.fillStyle = ISLAND_BACK.inkSoft;
+      ctx.font = buildFont(ISLAND_BACK.signatureFontSize, M4_SANS_FONT);
+      fillTextWithSpacing(ctx, right.signature, right.signatureX, right.signatureY, ISLAND_BACK.signatureLetterSpacing);
+      ctx.restore();
+    },
+
+    // 右栏邮票位：2px 细框 + 3px 白边 + true 纹理（失败降级纯色），右下角压日期编号。
+    drawIslandStamp(stamp, texture) {
+      const ctx = this.ctx;
+      const inset = ISLAND_BACK.stampBorder + ISLAND_BACK.stampPadding;
+      const innerX = stamp.x + inset;
+      const innerY = stamp.y + inset;
+      const innerWidth = stamp.width - inset * 2;
+      const innerHeight = stamp.height - inset * 2;
+      ctx.save();
+      ctx.strokeStyle = ISLAND_BACK.linePost;
+      ctx.lineWidth = ISLAND_BACK.stampBorder;
+      ctx.strokeRect(stamp.x + 1, stamp.y + 1, stamp.width - 2, stamp.height - 2);
+      if (texture && texture.image) {
+        ctx.globalAlpha = 0.55;
+        ctx.drawImage(texture.image, innerX, innerY, innerWidth, innerHeight);
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.fillStyle = ISLAND_BACK.stampFallback;
+        ctx.fillRect(innerX, innerY, innerWidth, innerHeight);
+      }
+      const serial = this.resolveIslandStampSerial();
+      if (serial) {
+        ctx.fillStyle = ISLAND_BACK.seal;
+        ctx.font = buildFont(7, M4_SANS_FONT);
+        ctx.textAlign = 'right';
+        ctx.fillText(serial, stamp.x + stamp.width - 6, stamp.y + stamp.height - 6);
+        ctx.textAlign = 'start';
+      }
+      ctx.restore();
+    },
+
+    // 右栏地址栏：左标签右值，每行 1px 下划线。
+    drawIslandAddress(rows) {
+      const ctx = this.ctx;
+      const labelFont = buildFont(ISLAND_BACK.addressFontSize, M4_SANS_FONT);
+      const valueFont = buildFont(ISLAND_BACK.addressFontSize, M4_SANS_FONT);
+      ctx.save();
+      rows.forEach((row) => {
+        ctx.fillStyle = ISLAND_BACK.inkSoft;
+        ctx.font = labelFont;
+        ctx.fillText(row.label, row.labelX, row.labelY);
+        ctx.fillStyle = ISLAND_BACK.noteInk;
+        ctx.font = valueFont;
+        row.lines.forEach((line, index) => {
+          ctx.fillText(line, row.valueX, row.lineYs[index]);
+        });
+        ctx.strokeStyle = ISLAND_BACK.addressLine;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(row.labelX, row.underlineY);
+        ctx.lineTo(row.labelX + row.width, row.underlineY);
+        ctx.stroke();
+      });
       ctx.restore();
     },
 
@@ -1171,9 +1588,16 @@ Component({
       this.renderToken = token;
       this.setData({ isRendering: true });
 
+      const width = this.canvasWidth || CARD_WIDTH;
+
+      // island 主题走 M4「明信片背面」专用渲染，默认明信片完全不动。
+      if (this.isIslandTheme()) {
+        await this.renderIslandCardBack(width, token);
+        return;
+      }
+
       const placeholderText = String(this.data.placeholderText || '').trim();
       const renderEntries = this.buildRenderEntries();
-      const width = this.canvasWidth || CARD_WIDTH;
       const contentWidth = width - SIDE_PADDING * 2;
 
       const entryLayouts = await Promise.all(renderEntries.map(async (entry) => {
@@ -1198,7 +1622,7 @@ Component({
           preferredSize: 15,
           minSize: 12,
           maxLines: 6,
-          family: '"ZCOOL XiaoWei", "KaiTi", "STKaiti", serif',
+          family: '"Songti SC", "STSong", "SimSun", "KaiTi", "STKaiti", serif',
           lineHeightRatio: 1.78,
         });
         const companionLayout = layoutParagraph(this.ctx, companionNote, {
@@ -1206,7 +1630,7 @@ Component({
           preferredSize: 14,
           minSize: 11,
           maxLines: 8,
-          family: '"ZCOOL XiaoWei", "KaiTi", "STKaiti", serif',
+          family: '"Songti SC", "STSong", "SimSun", "KaiTi", "STKaiti", serif',
           lineHeightRatio: 1.84,
         });
         const dialogueHeight =
@@ -1228,11 +1652,7 @@ Component({
       const entryGap = entryLayouts.length > 1 ? 30 : 0;
       const totalBodyHeight = entryLayouts.reduce((total, entry) => total + entry.blockHeight, 0)
         + Math.max(0, entryLayouts.length - 1) * entryGap;
-      const isIsland = this.isIslandTheme();
-      const headerHeight = this.resolveHeaderHeight();
-      const islandStats = isIsland ? this.buildIslandStats() : null;
-      const hasIslandStats = !!(islandStats && islandStats.hasStats);
-      this.cardHeight = headerHeight + 18 + totalBodyHeight + 62 + (hasIslandStats ? ISLAND_STATS_HEIGHT : 0);
+      this.cardHeight = HEADER_HEIGHT + 18 + totalBodyHeight + 62;
 
       const dpr = this.dpr || 2;
       this.canvasNode.width = width * dpr;
@@ -1240,13 +1660,10 @@ Component({
       this.ctx.scale(dpr, dpr);
       this.ctx.clearRect(0, 0, width, this.cardHeight);
 
-      const accentColor = this.resolveCardAccent();
+      const accentColor = this.data.accentColor || '#c96f4a';
       this.drawPaperBackground(width, this.cardHeight);
-      if (isIsland) {
-        this.drawIslandWaveLines(width, this.cardHeight, accentColor);
-      }
       this.drawHeader(width, accentColor);
-      let nextTop = headerHeight + 24;
+      let nextTop = HEADER_HEIGHT + 24;
       entryLayouts.forEach((entry, index) => {
         nextTop = this.drawDialogueSection(width, nextTop, entry.userLayout, entry.companionLayout, {
           userLabel: entry.userLabel,
@@ -1270,29 +1687,9 @@ Component({
         }
       });
 
-      if (hasIslandStats) {
-        this.drawIslandStats(width, islandStats.items, accentColor);
-      }
-
       this.drawFooter(width, formatCardDate(this.data.dateLabel));
 
-      if (this.renderToken !== token) {
-        return;
-      }
-
-      const tempResult = await canvasToTempFilePath(this, this.canvasNode, width, this.cardHeight);
-      if (this.renderToken !== token) {
-        return;
-      }
-      this.ctx.setTransform(1, 0, 0, 1, 0, 0);
-      this.setData({
-        imageSrc: tempResult.tempFilePath,
-        isRendering: false,
-      });
-      this.triggerEvent('generated', {
-        tempFilePath: tempResult.tempFilePath,
-        mission: this.data.mission,
-      });
+      await this.exportCardImage(token, width);
     },
   },
 });

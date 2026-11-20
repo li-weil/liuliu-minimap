@@ -1,9 +1,37 @@
 <view class="page-shell dongao-page">
   <!-- 首屏：只有一个主行动，定位后才有卡片 -->
   <view wx:if="{{!showCard}}" class="dongao-hero">
-    <view wx:if="{{profileKicker}}" class="hero-kicker">{{profileKicker}}</view>
-    <view class="hero-title">今天在东澳岛，慢慢走一段</view>
-    <view class="hero-sub">点一下开始，遛遛会按你的人、时间和体力，挑一个离你最近的岛内点位，给一条马上能做的任务。</view>
+    <!-- 手账封面：拍立得 + 和纸胶带 + 日期邮戳 -->
+    <view class="j-polaroid j-tilt-l hero-polaroid">
+      <view class="hero-media">
+        <image
+          class="hero-media-img"
+          src="{{heroPhotoUrl}}"
+          mode="aspectFill"
+          binderror="onHeroPhotoError"
+        ></image>
+        <view class="hero-media-scrim"></view>
+      </view>
+      <view class="j-tape j-tape-tl"></view>
+      <view class="j-stamp hero-stamp">
+        <view class="j-stamp-in">
+          <view class="j-stamp-main">{{heroDateLabel}}</view>
+          <view class="j-stamp-sub">EAST AO</view>
+        </view>
+      </view>
+      <view class="j-polaroid-cap">
+        <view class="hero-cap-copy">
+          <view class="hero-cap-t">东澳岛 · 南岸</view>
+          <view class="hero-cap-c">22°01'12"N 113°42'31"E</view>
+        </view>
+      </view>
+    </view>
+    <view class="hero-body">
+      <view class="hero-title-row">
+        <view class="hero-title j-mark">慢慢走一段</view>
+        <view class="j-seal">遛</view>
+      </view>
+      <view wx:if="{{profileKicker}}" class="hero-kicker">{{profileKicker}}</view>
 
     <view
       class="primary-btn big-start-btn {{phase === 'locating' ? 'big-start-btn-busy' : ''}}"
@@ -16,9 +44,18 @@
     </view>
 
     <view wx:if="{{previewEnabled}}" class="preview-link" hover-class="preview-link-press" hover-stay-time="80" bindtap="onPreviewTap">
-      不在岛上？先看看岛上有什么
+      不在岛上？
     </view>
 
+    <view class="hero-foot">
+      <view class="hero-foot-deco">
+        <image class="hero-foot-gull" src="/assets/stickers/gull.png" mode="aspectFit"></image>
+        <image class="hero-foot-wave" src="/assets/stickers/wave.png" mode="aspectFit"></image>
+      </view>
+      <view class="hero-pageno">P.01</view>
+    </view>
+
+    </view>
     <view wx:if="{{locationErrorText}}" class="location-error">
       <view class="location-error-title">{{locationErrorTitle}}</view>
       <view class="location-error-text">{{locationErrorText}}</view>
@@ -29,7 +66,6 @@
       </view>
     </view>
 
-    <view class="hero-note">任务、天气、潮汐都按此刻岛上的情况现算，不用提前做功课。</view>
   </view>
 
   <!-- 卡片：最推荐 / 生成中 / 本次会话历史 -->
@@ -39,17 +75,29 @@
       bindtouchstart="onTouchStart"
       bindtouchend="onTouchEnd"
     >
+      <view wx:if="{{phase !== 'loading'}}" class="j-tape mission-tape"></view>
+
+      <view wx:if="{{phase !== 'loading'}}" class="mission-photo">
+        <image
+          wx:if="{{cardPhotoUrl && !cardPhotoFailed}}"
+          class="mission-photo-img"
+          src="{{cardPhotoUrl}}"
+          mode="aspectFill"
+          binderror="onCardPhotoError"
+        ></image>
+        <view wx:else class="mission-photo-empty"></view>
+      </view>
+
       <view class="mission-card-top" bindtap="onNavigateToSpot">
         <view class="spot-copy">
-          <view class="card-eyebrow">
-            <text class="card-eyebrow-text">{{currentCard.isPreview ? '上岛前预览' : '最推荐您试试'}}</text>
-            <text wx:if="{{currentCard.isPreview}}" class="badge-preview">预览</text>
-          </view>
           <view class="spot-name">{{phase === 'loading' ? (generatingSpotName || '东澳岛') : currentCard.spotName}}</view>
-          <view wx:if="{{phase !== 'loading' && cardReason}}" class="card-reason">{{cardReason}}</view>
+          <view wx:if="{{phase !== 'loading' && (currentCard.area || currentCard.distanceText)}}" class="mission-card-meta">
+            <text wx:if="{{currentCard.area}}">{{currentCard.area}}</text>
+            <text wx:if="{{currentCard.area && currentCard.distanceText}}" class="mission-card-meta-sep">·</text>
+            <text wx:if="{{currentCard.distanceText}}">{{currentCard.distanceText}}</text>
+          </view>
         </view>
         <view class="spot-meta">
-          <view class="spot-distance" wx:if="{{phase !== 'loading' && currentCard.distanceText}}">{{currentCard.distanceText}}</view>
           <view class="spot-nav" wx:if="{{phase !== 'loading' && currentCard.lat && !currentCard.isPreview}}">导航</view>
         </view>
       </view>
@@ -85,28 +133,18 @@
       </view>
       <view class="mission-body mission-body-empty" wx:else>
         <view class="mission-label">东澳岛任务</view>
-        <view class="mission-text">选一个岛上位置，生成一条可以马上出发的观察任务</view>
+        <view class="mission-text">还没选点位</view>
       </view>
 
-      <view class="mission-info" wx:if="{{phase !== 'loading' && currentCard.tips}}">
-        <view class="mission-info-label">提示</view>
-        <view class="mission-info-text">{{currentCard.tips}}</view>
-      </view>
-
-      <view class="mission-safety" wx:if="{{phase !== 'loading' && currentCard.safetyNote}}">
-        <view class="mission-safety-label">{{currentCard.mode === 'food' ? '点单提醒' : '安全提醒'}}</view>
-        <view class="mission-safety-text">{{currentCard.safetyNote}}</view>
-      </view>
-
-      <view
+      <image
         wx:if="{{phase === 'ready' && currentCard.mission}}"
-        class="primary-btn start-btn"
-        hover-class="start-btn-press"
-        hover-stay-time="80"
-        bindtap="onStartWalk"
-      >
-        <view class="start-main">开始这次漫步</view>
-        <view class="start-sub">{{currentCard.spotName}}</view>
+        class="mission-deco"
+        src="/assets/stickers/shell.png"
+        mode="aspectFit"
+      ></image>
+
+      <view wx:if="{{phase !== 'loading'}}" class="m4-postmark mission-postmark">
+        <view class="m4-postmark-in">{{missionDateLabel}}</view>
       </view>
 
       <view wx:if="{{phase === 'ready' && errorMsg}}" class="mission-info mission-info-error">
@@ -115,9 +153,26 @@
       </view>
 
       <view class="mission-card-foot">
-        <view class="swipe-hint">左滑换个任务或地点，右滑看这次看过的</view>
+        <view class="swipe-hint">左右滑动切换</view>
         <view class="history-count" wx:if="{{historyCards.length > 1}}">{{historyCards.length - cardIndex}} / {{historyCards.length}}</view>
       </view>
+    </view>
+
+    <view
+      wx:if="{{phase === 'ready' && currentCard.mission}}"
+      class="start-btn"
+      hover-class="start-btn-press"
+      hover-stay-time="80"
+      bindtap="onStartWalk"
+    >
+      <text class="start-main">开始这次漫步</text>
+      <text class="start-sub">{{currentCard.spotName}}</text>
+    </view>
+
+    <view wx:if="{{phase === 'ready' && (cardReason || currentCard.tips || currentCard.safetyNote)}}" class="mission-notes">
+      <view wx:if="{{cardReason}}" class="mission-notes-row">{{cardReason}}</view>
+      <view wx:if="{{currentCard.tips}}" class="mission-notes-row">提示：{{currentCard.tips}}</view>
+      <view wx:if="{{currentCard.safetyNote}}" class="mission-notes-row mission-notes-safe">{{currentCard.mode === 'food' ? '点单提醒' : '安全提醒'}}：{{currentCard.safetyNote}}</view>
     </view>
 
     <view wx:if="{{previewEnabled && phase === 'ready'}}" class="card-extra">
@@ -127,16 +182,15 @@
 
   <!-- 换内容气泡 -->
   <view wx:if="{{phase === 'choosing'}}" class="overlay" catchtap="onCancelChoose">
-    <view class="choose-card" catchtap="noop">
+    <view class="choose-card j-paper" catchtap="noop">
+      <view class="j-tape j-tape-top"></view>
       <view class="choose-title">想怎么换？</view>
       <view class="choose-options">
         <view class="choose-btn" hover-class="choose-btn-press" hover-stay-time="80" bindtap="onNewMission">
           <view class="choose-label">换个任务</view>
-          <view class="choose-desc">同个点位，重新生成</view>
         </view>
         <view class="choose-btn" hover-class="choose-btn-press" hover-stay-time="80" bindtap="onNewSpot">
           <view class="choose-label">换个地点</view>
-          <view class="choose-desc">用下一个推荐点位</view>
         </view>
       </view>
       <view class="choose-cancel" bindtap="onCancelChoose">返回</view>
@@ -145,15 +199,15 @@
 
   <!-- 岛外预览：片区 → 点位 -->
   <view wx:if="{{previewOpen}}" class="overlay" catchtap="onPreviewClose">
-    <view class="preview-card" catchtap="noop">
+    <view class="preview-card j-paper" catchtap="noop">
+      <view class="j-tape j-tape-top"></view>
       <view class="preview-head">
         <view class="preview-title">{{previewSpots.length ? previewAreaName : '先选一个片区'}}</view>
         <view class="preview-close" bindtap="onPreviewClose">关闭</view>
       </view>
 
       <view wx:if="{{!previewSpots.length}}" class="preview-body">
-        <view class="preview-hint">上岛后可以按你的位置推荐；现在先按片区看看岛上有什么。</view>
-        <view class="preview-areas">
+          <view class="preview-areas">
           <view
             wx:for="{{previewAreas}}"
             wx:key="id"

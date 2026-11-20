@@ -3,6 +3,6 @@
   "enableShareAppMessage": true,
   "enableShareTimeline": true,
   "usingComponents": {
-    "walk-card": "/components/walk-card/walk-card"
+    "history-card": "./history-card/history-card"
   }
 }

@@ -1,96 +1,36 @@
 <view class="page-shell record-page" wx:if="{{theme && draft}}">
+  <!-- 一行标题：手写体，只留主题/点位名 -->
   <view class="record-hero">
-    <view wx:if="{{isTracking}}" class="record-map-stage">
-      <map
-        longitude="{{draft.longitude || 116.39747}}"
-        latitude="{{draft.latitude || 39.908823}}"
-        scale="15"
-        show-location
-        class="record-map"
-      />
-    </view>
+    <view wx:if="{{draft.walkMode !== 'dongao'}}" class="record-title j-mark">{{theme.title}}</view>
 
-    <view wx:else class="record-theme-stage">
-      <view class="record-theme-copy">
-        <view class="record-kicker">正在漫步</view>
-        <view class="record-stage-title">{{theme.title}}</view>
-        <view class="record-stage-desc">{{theme.description}}</view>
-      </view>
-      <view class="record-stage-stamp">
-        <view class="record-stage-glyph">{{theme.displayGlyph || '遛'}}</view>
-        <view class="record-stage-stamp-text">{{draft.walkMode === 'dongao' ? '东澳岛' : (draft.walkMode === 'advanced' ? '进阶' : '纯粹')}}</view>
-      </view>
-    </view>
+    <map
+      wx:if="{{isTracking}}"
+      longitude="{{draft.longitude || 116.39747}}"
+      latitude="{{draft.latitude || 39.908823}}"
+      scale="15"
+      show-location
+      class="record-map"
+    />
 
-    <view class="record-hero-footer">
-      <view class="record-meta-grid">
-        <view class="record-meta-item">
-          <view class="record-meta-label">地点</view>
-          <view class="record-meta-value">{{draft.locationName}}</view>
-        </view>
-        <view class="record-meta-item">
-          <view class="record-meta-label">模式</view>
-          <view class="record-meta-value">{{draft.walkMode === 'dongao' ? '东澳岛模式' : (draft.walkMode === 'advanced' ? '进阶模式' : '纯粹模式')}}</view>
-        </view>
-      </view>
-      <view class="hero-progress-head">
-        <view>已完成 {{missionCompletedCount}} / {{missionTotalCount}}</view>
-        <view>{{missionProgressPercent}}%</view>
-      </view>
-      <view class="hero-progress-track">
-        <view class="hero-progress-fill" style="width: {{missionProgressPercent}}%;"></view>
-      </view>
-    </view>
+    <view class="record-meta">{{draft.locationName}}</view>
   </view>
 
-  <!-- 东澳岛点位任务条：仅东澳岛漫步渲染；距离只在有可信定位（轨迹点 / 定位开启）时出现。 -->
-  <view wx:if="{{draft.walkMode === 'dongao'}}" class="dongao-spot-bar">
-    <view class="dongao-spot-main">
-      <view class="dongao-spot-island">东澳岛</view>
-      <view class="dongao-spot-divider">·</view>
-      <view class="dongao-spot-name">{{spotBarName}}</view>
-    </view>
-    <view wx:if="{{spotDistanceLabel}}" class="dongao-spot-distance">{{spotDistanceLabel}}</view>
-    <view class="dongao-spot-progress">打卡 {{missionCompletedCount}}/{{missionTotalCount}}</view>
-  </view>
-
+  <!-- 定位：一行状态 + 时长 + 开关，轨迹时段收成一行小字 -->
   <view class="location-status-bar">
-    <view class="location-status-copy-cell">
-      <view class="location-status-dot {{isTracking ? 'location-status-dot-active' : ''}}"></view>
-      <view class="location-status-main">
+    <view class="location-status-main">
+      <view class="location-status-line">
+        <view class="location-status-dot {{isTracking ? 'location-status-dot-active' : ''}}"></view>
         <view class="location-status-title">{{isTracking ? '前台定位中' : '位置显示未开启'}}</view>
-        <view class="location-status-copy">{{isTracking ? '当前位置会显示在顶部地图。' : '仅在当前页显示位置。'}}</view>
+        <view class="location-status-duration">{{routeStats.durationLabel}}</view>
       </view>
+      <view class="location-status-track">开始 {{routeStats.startedLabel}} · 结束 {{routeStats.stoppedLabel}}</view>
     </view>
-    <view class="location-status-duration">
-      <view class="location-status-number">{{routeStats.durationLabel}}</view>
-      <view class="location-status-label">显示时长</view>
-    </view>
-    <view class="location-toggle-cell">
-      <button class="ghost-btn location-toggle-btn" bindtap="toggleTracking">{{isTracking ? '停止' : '开启'}}</button>
-    </view>
+    <button class="m4-ghost location-toggle-btn" bindtap="toggleTracking">{{isTracking ? '停止' : '开启'}}</button>
   </view>
 
-  <view class="track-time-strip">
-    <view class="track-time-item">
-      <view class="track-time-label">开始显示</view>
-      <view class="track-time-value">{{routeStats.startedLabel}}</view>
-    </view>
-    <view class="track-time-divider"></view>
-    <view class="track-time-item">
-      <view class="track-time-label">结束显示</view>
-      <view class="track-time-value">{{routeStats.stoppedLabel}}</view>
-    </view>
-  </view>
-
+  <!-- 任务：只留一个标签；任务卡是任务区里的 A2 明信片 -->
   <view class="mission-workbench">
-    <view class="mission-workbench-head">
-      <view>
-        <view class="section-title">任务打卡</view>
-        <view class="section-subtitle">展开当前任务，添加素材和文字，再完成这一站的打卡。</view>
-      </view>
-      <view class="mission-count-badge">{{missionCompletedCount}} / {{missionTotalCount}}</view>
-    </view>
+    <view class="mission-workbench-head">任务打卡</view>
     <mission-list
       missions="{{theme.missions}}"
       supplementalMissionKey="{{summaryMissionKey}}"
@@ -117,6 +57,7 @@
     />
   </view>
 
+  <!-- 给 sticky 保存栏预留高度：190rpx（栏高约 139rpx）+ 底部安全区，保证最后一项内容不被遮住 -->
   <view class="record-save-spacer"></view>
 
   <view class="save-action-bar">
@@ -131,8 +72,9 @@
       </view>
     </view>
 
-    <button class="primary-btn save-btn" bindtap="handleSave" loading="{{isSaving}}" disabled="{{isSaving}}">
-      {{isSaving ? '正在保存' : '完成本次漫步并保存'}}
+    <button class="m4-cta save-btn {{isSaving ? 'save-btn-disabled' : ''}}" bindtap="handleSave" loading="{{isSaving}}" disabled="{{isSaving}}">
+      <text class="m4-cta-main">{{isSaving ? '正在保存' : '完成本次漫步并保存'}}</text>
+      <text wx:if="{{!isSaving}}" class="m4-cta-arrow">→</text>
     </button>
   </view>
 
@@ -152,7 +94,13 @@
   </view>
 </view>
 
-<view wx:else class="page-shell empty-copy">还没有属于今天的漫步主题，先去探索页挑一段想走的城市情绪吧</view>
+<view wx:else class="page-shell empty-copy">
+  <view class="record-empty-note j-empty">
+    <view class="record-empty-tape j-tape"></view>
+    <image class="record-empty-illu" src="/assets/stickers/island.png" mode="aspectFit"></image>
+    <view class="record-empty-text">今天还没开始漫步</view>
+  </view>
+</view>
 
 <privacy-consent
   visible="{{privacyPopup.visible}}"

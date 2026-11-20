@@ -4,7 +4,6 @@ const { requestUpload } = require('../../services/api');
 const { explainLocationError, getCurrentLocation } = require('../../utils/location');
 const { normalizeRecordedDuration } = require('../../utils/audio');
 const { chooseImage, chooseVideo } = require('../../utils/media');
-const { distanceBetweenMeters } = require('../../utils/dongao-spots');
 const { generateCompanionNote } = require('../../services/companion');
 const { isManualLogoutSuppressed } = require('../../services/user');
 const {
@@ -29,10 +28,6 @@ const MAX_VIDEO_UPLOAD_SIZE_BYTES = 30 * 1024 * 1024;
 const MAX_AUDIO_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024;
 const LARGE_VIDEO_WARNING_SIZE_BYTES = 15 * 1024 * 1024;
 const UPLOAD_RETRY_LIMIT = 1;
-// 东澳岛点位任务条：到点位的距离阈值（record.wxml 的点位条与这里的文案共用同一份口径）。
-const SPOT_ARRIVED_METERS = 80;
-const SPOT_FAR_METERS = 5000;
-const SPOT_DISTANCE_STEP_METERS = 15;
 // M3「问问遛遛」入口开关：为假时记录页不渲染浮标（唯一口径在 utils/config.js）。
 const CHAT_ENTRY_ENABLED = !!dongaoChatEnabled;
 
@@ -169,65 +164,6 @@ function formatDistance(distanceMeters) {
   return `${Math.round(meters)} m`;
 }
 
-function readCoordinate(value) {
-  if (value === null || value === undefined || value === '') {
-    return null;
-  }
-  const number = Number(value);
-  return Number.isFinite(number) ? number : null;
-}
-
-// 到点位的距离文案：<80m 算「到啦」；>5km 提示离任务太远；1km 以上保留一位小数。
-function formatSpotDistanceLabel(distanceMeters) {
-  if (distanceMeters === null || distanceMeters === undefined || distanceMeters === '') {
-    return '';
-  }
-  const meters = Number(distanceMeters);
-  if (!Number.isFinite(meters) || meters < 0) {
-    return '';
-  }
-  if (meters < SPOT_ARRIVED_METERS) {
-    return '到啦，就在附近';
-  }
-  if (meters > SPOT_FAR_METERS) {
-    return '离这条任务有点远';
-  }
-  if (meters >= 1000) {
-    return `还有 ${(meters / 1000).toFixed(1)}km`;
-  }
-  return `还有 ${Math.round(meters)}m`;
-}
-
-// 当前位置优先取最新轨迹点；没有轨迹点时退回 draft 的当前位置，
-// 且只在定位开启时使用，避免把创建时的点位坐标算成一条假的「到啦」。
-function resolveSpotDistanceMeters(draft, isTracking) {
-  const spotMeta = draft && draft.spotMeta;
-  if (!spotMeta) {
-    return null;
-  }
-  const spotLatitude = readCoordinate(spotMeta.latitude);
-  const spotLongitude = readCoordinate(spotMeta.longitude);
-  if (spotLatitude === null || spotLongitude === null) {
-    return null;
-  }
-  const routePoints = Array.isArray(draft.routePoints) ? draft.routePoints : [];
-  const lastPoint = routePoints.length ? routePoints[routePoints.length - 1] : null;
-  let fromLatitude = lastPoint ? readCoordinate(lastPoint.latitude) : null;
-  let fromLongitude = lastPoint ? readCoordinate(lastPoint.longitude) : null;
-  if (fromLatitude === null || fromLongitude === null) {
-    if (!isTracking) {
-      return null;
-    }
-    fromLatitude = readCoordinate(draft.latitude);
-    fromLongitude = readCoordinate(draft.longitude);
-  }
-  if (fromLatitude === null || fromLongitude === null) {
-    return null;
-  }
-  const distance = distanceBetweenMeters(fromLatitude, fromLongitude, spotLatitude, spotLongitude);
-  return Number.isFinite(distance) ? distance : null;
-}
-
 // 点位条标题：spotMeta 只有东澳岛漫步才有；从云端恢复的漫步退回主题名。
 function resolveSpotBarName(theme, draft) {
   const spotMeta = draft && draft.spotMeta;
@@ -250,6 +186,49 @@ function buildChatMissionText(theme, draft, activeMission) {
   }
   const nextMission = missions.find((mission) => !hasMissionCheckIn(draft, mission));
   return nextMission || '';
+}
+
+// 生成 66 文案的输入口径：只看「任务背景 + 用户写下的文字」。用户明确要求不参考图片，
+// 所以这里不组装 photoList / videoList / audioList。单任务给当前任务文本和该任务的 noteText；
+// 总结任务（__summary__）给主题/点位、全部任务文本、每个任务的 noteText 和总结 noteText。
+// 旧字段（themeTitle / locationName / mission / userNoteText）继续下发，兼容旧调用方与旧云函数。
+function buildCompanionNoteContext(theme, draft, mission, missionAssets) {
+  const safeTheme = theme || {};
+  const safeDraft = draft || {};
+  const missions = Array.isArray(safeTheme.missions)
+    ? safeTheme.missions.map((item) => String(item || '').trim()).filter(Boolean)
+    : [];
+  const missionAssetMap = ensureMissionAssetMap(safeDraft.missionAssetMap || {});
+  const missionNotes = missions.map((item) => ({
+    mission: item,
+    userNoteText: String((missionAssetMap[item] && missionAssetMap[item].noteText) || '').trim(),
+  }));
+  const summaryNoteText = String(
+    (missionAssetMap[SUMMARY_MISSION_KEY] && missionAssetMap[SUMMARY_MISSION_KEY].noteText) || ''
+  ).trim();
+  const spotMeta = safeDraft.spotMeta || {};
+  const isSummary = mission === SUMMARY_MISSION_KEY;
+  const currentUserNoteText = String((missionAssets && missionAssets.noteText) || '').trim();
+  const walkContext = {
+    themeTitle: String(safeTheme.title || '').trim(),
+    themeCategory: String(safeTheme.category || '').trim(),
+    themeDescription: String(safeTheme.description || '').trim(),
+    locationName: String(safeDraft.locationName || '').trim(),
+    spotName: String(spotMeta.name || '').trim(),
+    walkMode: String(safeDraft.walkMode || '').trim(),
+    missionTexts: missions,
+    summaryNoteText,
+  };
+  return {
+    walkContext,
+    // 总结任务把所有任务（含没写文字的任务）交给模型，让模型看到整条路线做了什么。
+    missionContext: isSummary ? missionNotes : [{
+      mission: String(mission || '').trim(),
+      userNoteText: currentUserNoteText,
+    }],
+    missionLabel: isSummary ? SUMMARY_MISSION_LABEL : String(mission || '').trim(),
+    userNoteText: isSummary ? summaryNoteText : currentUserNoteText,
+  };
 }
 
 function formatDateTime(timestamp) {
@@ -535,8 +514,6 @@ registerPage({
     missionTotalCount: 0,
     missionProgressPercent: 0,
     spotBarName: '',
-    spotDistanceMeters: 0,
-    spotDistanceLabel: '',
     saveStatusText: '',
     uploadProgressPercent: 0,
     uploadProgressCurrent: 0,
@@ -650,7 +627,42 @@ registerPage({
       app.setWalkDraft(remoteDraft, walkId);
       this.currentWalkId = walkId;
     } catch (error) {
-      wx.showToast({ title: '恢复进行中漫步失败', icon: 'none' });
+      const message = String((error && (error.message || error.errMsg)) || '');
+      // 记录不存在 / 不属于当前账号：草稿里的 walkId 已失效，继续保留会让保存永远走更新分支并失败。
+      const recordUnavailable = /walk_not_found|does not exist|permission_denied|not found/i.test(message);
+      if (!recordUnavailable) {
+        wx.showToast({ title: '恢复进行中漫步失败', icon: 'none' });
+        return;
+      }
+      console.warn('[record] 进行中的漫步记录不可用，转为本地草稿', error);
+      const staleDraft = cachedDraft || (app.globalData.activeWalkId === walkId ? app.globalData.walkDraft : null);
+      app.clearWalkDraft(walkId);
+      this.currentWalkId = '';
+      const themeSnapshot = staleDraft && staleDraft.themeSnapshot;
+      if (staleDraft && themeSnapshot) {
+        app.globalData.walkDraft = syncDraftAggregates({
+          ...staleDraft,
+          walkId: '',
+          status: 'active',
+        });
+        app.globalData.currentTheme = themeSnapshot;
+        this.refreshState();
+        wx.showToast({ title: '记录已失效，已转为本地草稿', icon: 'none' });
+        return;
+      }
+      app.activateWalkDraft('');
+      wx.showModal({
+        title: '这次漫步无法恢复',
+        content: '对应的漫步记录已不存在或不属于当前账号，本地草稿已清理。可以回到东澳岛页重新开始一次漫步。',
+        showCancel: false,
+        confirmText: '知道了',
+        success: () => {
+          wx.navigateBack({
+            delta: 1,
+            fail: () => wx.switchTab({ url: '/pages/dongao/dongao' }),
+          });
+        },
+      });
     }
   },
 
@@ -733,7 +745,6 @@ registerPage({
       missionTotalCount: missionProgress.totalCount,
       missionProgressPercent: missionProgress.percent,
       spotBarName: resolveSpotBarName(theme, nextDraft),
-      ...this.buildSpotDistancePatch(nextDraft),
     });
   },
 
@@ -744,33 +755,6 @@ registerPage({
       walkId,
     }), walkId);
     this.refreshState();
-  },
-
-  // 点位距离节流：和上次相比差值 <15m 且文案没变就不下发这两个字段，
-  // 免得 5 秒一次的定位刷新把距离文案反复推给视图层。
-  buildSpotDistancePatch(draft) {
-    const distanceMeters = resolveSpotDistanceMeters(draft, this.data.isTracking);
-    const label = formatSpotDistanceLabel(distanceMeters);
-    const previous = this.lastSpotDistance || null;
-    if (distanceMeters === null) {
-      this.lastSpotDistance = null;
-      return this.data.spotDistanceLabel ? { spotDistanceMeters: 0, spotDistanceLabel: '' } : {};
-    }
-    if (
-      previous
-      && Math.abs(distanceMeters - previous.meters) < SPOT_DISTANCE_STEP_METERS
-      && label === previous.label
-    ) {
-      return {};
-    }
-    this.lastSpotDistance = {
-      meters: distanceMeters,
-      label,
-    };
-    return {
-      spotDistanceMeters: Math.round(distanceMeters),
-      spotDistanceLabel: label,
-    };
   },
 
   getActiveMissionKey() {
@@ -893,9 +877,8 @@ registerPage({
   async ensureCompanionNote(mission, missionAssets, options = {}) {
     const forceRefresh = !!options.forceRefresh;
     const allowEmptyMaterial = !!options.allowEmptyMaterial;
-    const userNoteText = String((missionAssets && missionAssets.noteText) || '').trim();
-    const photoList = Array.isArray(missionAssets && missionAssets.photoList) ? missionAssets.photoList.filter(Boolean) : [];
-    if (!allowEmptyMaterial && !userNoteText && !photoList.length) {
+    const context = buildCompanionNoteContext(this.data.theme, this.data.draft, mission, missionAssets);
+    if (!allowEmptyMaterial && !context.userNoteText) {
       return '';
     }
     if (!forceRefresh && missionAssets && missionAssets.companionNote) {
@@ -903,11 +886,14 @@ registerPage({
     }
 
     const result = await generateCompanionNote({
-      themeTitle: this.data.theme && this.data.theme.title ? this.data.theme.title : '',
-      locationName: this.data.draft && this.data.draft.locationName ? this.data.draft.locationName : '',
-      mission,
-      userNoteText,
-      photoList,
+      themeTitle: context.walkContext.themeTitle,
+      locationName: context.walkContext.locationName,
+      mission: context.missionLabel,
+      userNoteText: context.userNoteText,
+      // 新增：任务背景（主题/点位/全部任务文本）+ 用户文字；分任务与总结两种口径。
+      // 不再发送 photoList / videoList / audioList，云函数也不读取图片。
+      missionContext: context.missionContext,
+      walkContext: context.walkContext,
       previousCompanionNote: missionAssets && missionAssets.companionNote ? missionAssets.companionNote : '',
       regenerationHint: forceRefresh ? `${Date.now()}_${Math.random().toString(36).slice(2, 8)}` : '',
     });
@@ -1367,7 +1353,6 @@ registerPage({
         },
       };
       this.setDraft(draft);
-      // 点位条距离随 setDraft → refreshState 一起更新（refreshState 内做 15m 节流），这里不重复 setData。
       return true;
     } catch (error) {
       this.stopTracking();
@@ -1522,7 +1507,15 @@ registerPage({
         },
         status: 'finished',
       });
-      app.clearWalkDraft(walkId);
+      // 服务端在 walkId 失效时会降级为新增并返回新 id，这里按真实 id 清理草稿，
+      // 避免旧 walkId 的草稿残留后又被“继续漫步”捡回来。
+      const savedWalkId = (result && result.id) || walkId;
+      if (savedWalkId) {
+        app.clearWalkDraft(savedWalkId);
+      }
+      if (walkId && walkId !== savedWalkId) {
+        app.clearWalkDraft(walkId);
+      }
       app.globalData.currentTheme = null;
       wx.showToast({ title: '已保存', icon: 'success' });
       setTimeout(() => {
@@ -1530,10 +1523,21 @@ registerPage({
       }, 500);
       return result;
     } catch (error) {
-      wx.showToast({
-        title: `保存失败${error && error.message ? `：${error.message}` : ''}`.slice(0, 20),
-        icon: 'none',
-        duration: 3000,
+      const rawMessage = String((error && (error.message || error.errMsg)) || '').trim();
+      console.error('[record] 保存漫步失败', error);
+      let isDevtools = false;
+      try {
+        isDevtools = String(wx.getSystemInfoSync().platform || '') === 'devtools';
+      } catch (e) {
+        isDevtools = false;
+      }
+      // 真机不暴露技术错误，开发者工具里直接给出完整 errMsg，方便定位云函数/接口问题。
+      const detail = isDevtools && rawMessage ? `\n\n原因：${rawMessage.slice(0, 200)}` : '';
+      wx.showModal({
+        title: '保存失败',
+        content: `这次漫步还没存上，可以再点一次「完成本次漫步并保存」再试。${detail}`,
+        showCancel: false,
+        confirmText: '知道了',
       });
     } finally {
       wx.hideLoading();

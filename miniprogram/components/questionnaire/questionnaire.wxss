@@ -152,3 +152,64 @@
   line-height: 1.6;
   text-align: center;
 }
+
+
+/* ---------- 手账化：纸条问卷 ---------- */
+.q-sheet {
+  position: relative;
+  padding-top: 46rpx;
+  background-color: #fffdf8;
+  background-image: var(--j-paper-card);
+  background-size: 320rpx 320rpx;
+  background-repeat: repeat;
+  border-radius: 20rpx 20rpx 0 0;
+  border-top: 1rpx solid rgba(126, 111, 89, 0.2);
+}
+.q-dot {
+  height: 5rpx;
+  border-radius: 0;
+  background: rgba(126, 111, 89, 0.22);
+}
+.q-dot-done {
+  background: rgba(98, 98, 71, 0.46);
+}
+.q-dot-current {
+  width: 64rpx;
+  background: #3f402f;
+}
+.q-index {
+  font-family: var(--m4-hand);
+  font-size: 24rpx;
+  letter-spacing: 2rpx;
+}
+.q-title {
+  font-family: var(--m4-hand);
+  font-size: 44rpx;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 1rpx;
+}
+.q-option {
+  background-color: var(--m4-paper-deep);
+  background-image: var(--j-paper-note);
+  background-size: 320rpx 320rpx;
+  border-radius: 8rpx;
+  box-shadow: inset 0 0 0 1rpx rgba(126, 111, 89, 0.18);
+}
+.q-option-active {
+  background-color: #efe7da;
+  background-image: var(--j-paper-note);
+  box-shadow: inset 0 0 0 2rpx rgba(98, 98, 71, 0.42);
+}
+.q-option-label {
+  font-family: var(--m4-serif);
+  font-weight: 600;
+  letter-spacing: 1rpx;
+}
+.q-skip {
+  margin-top: 26rpx;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border-top: 2rpx dashed rgba(201, 183, 149, 0.8);
+}

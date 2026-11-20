@@ -1,5 +1,6 @@
 <view wx:if="{{visible}}" class="q-mask">
-  <view class="q-sheet" catchtap="noop">
+  <view class="q-sheet j-paper" catchtap="noop">
+    <view class="j-tape j-tape-top"></view>
     <view class="q-head">
       <view class="q-dots">
         <view wx:for="{{dots}}" wx:key="index" class="q-dot {{item.state === 'current' ? 'q-dot-current' : (item.state === 'done' ? 'q-dot-done' : '')}}"></view>

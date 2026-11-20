@@ -1,7 +1,7 @@
 {
   "navigationBarTitleText": "问问遛遛",
   "navigationBarBackgroundColor": "#f4efe6",
-  "backgroundColor": "#f5f2ed",
+  "backgroundColor": "#f4efe6",
   "usingComponents": {
     "chat-panel": "/components/chat-panel/chat-panel"
   }

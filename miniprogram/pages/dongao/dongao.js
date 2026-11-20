@@ -2,6 +2,7 @@ const { recommendSpots, generateMission } = require('../../services/dongao');
 const { dongaoProfileEnabled, dongaoPreviewEnabled, debugGenerationPanel } = require('../../utils/config');
 const profileLib = require('../../utils/dongao-profile');
 const rankLib = require('../../utils/dongao-rank');
+const { pickSpotPhoto, FALLBACK_LOCAL } = require('../../utils/dongao-spot-photos');
 const {
   listAreas,
   listAllSpots,
@@ -18,6 +19,11 @@ const GENERATION_STEPS = [
   { key: 'weather', label: '整理天气' },
   { key: 'mission', label: '生成任务' },
 ];
+
+function formatMissionDate(date) {
+  if (!date) return '';
+  return (date.getMonth() + 1) + '.' + date.getDate();
+}
 
 function readProfile() {
   try {
@@ -69,8 +75,13 @@ function describeLocationError(error) {
 Page({
   data: {
     phase: 'ready',
+    heroPhotoUrl: FALLBACK_LOCAL,
     showCard: false,
     currentCard: null,
+    cardPhotoUrl: '',
+    cardPhotoFailed: false,
+    missionDateLabel: '',
+    heroDateLabel: '',
     cardReason: '',
     cardMotion: '',
     historyCards: [],
@@ -110,6 +121,11 @@ Page({
   },
 
   onLoad() {
+    // 首屏大图每次进小程序换一张（取「通用」目录里随机一张），取不到退回本地图。
+    this.setData({
+      heroPhotoUrl: pickSpotPhoto('', String(Date.now())),
+      heroDateLabel: formatMissionDate(new Date()),
+    });
     const profile = readProfile();
     const labels = profileLib.describeProfile(profile);
     const fresh = profileLib.isProfileFresh(profile, Date.now());
@@ -286,10 +302,15 @@ Page({
         audiences: Array.isArray(spot.audiences) ? spot.audiences : [],
         bestTime: spot.bestTime || '',
         duration: spot.duration || '',
+        // 图片 URL 存在卡片上：每张卡各自固定一张图，展示 / 滑动 / 重渲染都不重算。
+        photoUrl: this._pickCardPhotoUrl(spot.map_name),
       };
       const historyCards = [card].concat(this.data.historyCards).slice(0, MAX_HISTORY_CARDS);
       this.setData({
         currentCard: card,
+        cardPhotoUrl: card.photoUrl,
+        cardPhotoFailed: false,
+        missionDateLabel: formatMissionDate(new Date()),
         cardReason: reason,
         showCard: true,
         historyCards,
@@ -418,6 +439,19 @@ Page({
     return null;
   },
 
+  // 每张任务卡单独随机取一张该点位的图：多图点位连续换任务会换图，单图点位只能同一张。
+  // 随机种子每次新起，然后拿结果和上一张卡比对，撞了就再摇一次，避免「左滑换任务图不变」。
+  _pickCardPhotoUrl(spotName) {
+    const prevUrl = (this.data.currentCard && this.data.currentCard.photoUrl) || '';
+    let url = '';
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const seed = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8);
+      url = pickSpotPhoto(spotName, seed);
+      if (url && url !== prevUrl) break;
+    }
+    return url;
+  },
+
   onSwipeRightHistory() {
     if (this.data.phase !== 'ready') return;
     const nextIndex = this.data.cardIndex + 1;
@@ -425,20 +459,27 @@ Page({
       wx.showToast({ title: '没有更早的卡片了', icon: 'none' });
       return;
     }
+    const nextCard = this.data.historyCards[nextIndex];
     this._animateCardSwitch('right', {
       cardIndex: nextIndex,
-      currentCard: this.data.historyCards[nextIndex],
-      cardReason: this.data.historyCards[nextIndex].reason || '',
+      currentCard: nextCard,
+      // 卡片图跟着目标卡一起切；失败标记重置，让它重新尝试加载自己的图。
+      cardPhotoUrl: nextCard.photoUrl || '',
+      cardPhotoFailed: false,
+      cardReason: nextCard.reason || '',
     });
   },
 
   onSwipeLeftBack() {
     const prevIndex = this.data.cardIndex - 1;
     if (prevIndex < 0) return;
+    const prevCard = this.data.historyCards[prevIndex];
     this._animateCardSwitch('left', {
       cardIndex: prevIndex,
-      currentCard: this.data.historyCards[prevIndex],
-      cardReason: this.data.historyCards[prevIndex].reason || '',
+      currentCard: prevCard,
+      cardPhotoUrl: prevCard.photoUrl || '',
+      cardPhotoFailed: false,
+      cardReason: prevCard.reason || '',
     });
   },
 
@@ -544,6 +585,19 @@ Page({
   },
 
   // === 生成中的进度 / 卡片动效 / 推荐轮询 ===
+  onHeroPhotoError() {
+    if (this.data.heroPhotoUrl !== FALLBACK_LOCAL) {
+      this.setData({ heroPhotoUrl: FALLBACK_LOCAL });
+    }
+  },
+
+  onCardPhotoError() {
+    // 云存储取不到（未上传 / 网络 / 域名变更）时退回本地图，保证卡片不空。
+    if (!this.data.cardPhotoFailed) {
+      this.setData({ cardPhotoUrl: FALLBACK_LOCAL, cardPhotoFailed: true });
+    }
+  },
+
   _startGenerationLoading(spot) {
     this._stopGenerationLoading();
     this.setData({

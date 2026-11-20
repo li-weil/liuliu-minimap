@@ -222,24 +222,47 @@ App({
       }
       const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
       const currentRoute = pages.length ? pages[pages.length - 1].route || '' : '';
-      if (currentRoute.indexOf('pages/team-') === 0 || currentRoute === 'pages/record/record' || currentRoute === 'pages/walk-detail/walk-detail') {
+      // 只在「足迹 / 我的」两个 tab 提醒：文案本身就指向足迹页，其他页面弹出会打断主流程。
+      const REMINDER_PAGES = ['pages/history/history'];
+      if (REMINDER_PAGES.indexOf(currentRoute) === -1) {
         return;
       }
       const [teamResult, soloResult] = await Promise.all([
         listMyTeamWalks({ limit: 10 }),
         listMyWalks({ limit: 10 }),
       ]);
-      const hasActiveTeamWalk = Array.isArray(teamResult.records) && teamResult.records.some((item) => item && item.status === 'active');
-      const hasActiveSoloWalk = Array.isArray(soloResult.records) && soloResult.records.some((item) => item && item.status === 'active');
-      if (!hasActiveTeamWalk && !hasActiveSoloWalk) {
+      const activeTeam = (teamResult.records || []).filter((item) => item && item.status === 'active');
+      const activeSolo = (soloResult.records || []).filter((item) => item && item.status === 'active');
+      if (!activeTeam.length && !activeSolo.length) {
         return;
       }
+      // 同一条进行中的记录只提醒一次：用户看到后自己决定什么时候继续，
+      // 每次进足迹都弹一遍会把页面本身挡住（文案还让他「前往足迹」，自相矛盾）。
+      const activeKey = activeTeam.concat(activeSolo)
+        .map((item) => String(item.walkId || item.teamId || item.id || ''))
+        .filter(Boolean)
+        .sort()
+        .join('|');
+      const dismissKey = 'dongao_active_walk_reminder_v1';
+      if (activeKey && wx.getStorageSync(dismissKey) === activeKey) {
+        return;
+      }
+      const count = activeTeam.length + activeSolo.length;
       this.globalData.activeTeamReminderShown = true;
       wx.showModal({
         title: '你还有进行中的漫步',
-        content: '请前往“足迹 - 纪念卡册”，打开显示“进行中”的记录详情页，再点击“继续记录这次漫步”或“重新进入这场同行”继续任务。',
+        content: '下面「纪念卡册」里标着「进行中」的 ' + count + ' 条记录还没结束，点开就能接着记录。',
         showCancel: false,
-        confirmText: '知道了',
+        confirmText: '去看看',
+        success: () => {
+          if (activeKey) {
+            try {
+              wx.setStorageSync(dismissKey, activeKey);
+            } catch (error) {
+              // 存不下就算了，下次还会提醒，不是致命问题。
+            }
+          }
+        },
       });
     } catch (error) {
       // Ignore reminder failure to avoid blocking app startup.

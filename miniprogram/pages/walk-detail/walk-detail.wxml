@@ -1,74 +1,69 @@
 <view class="detail-page">
   <view wx:if="{{loading}}" class="detail-loading">
-    <view class="loading-ticket">
-      <view class="loading-line loading-line-title"></view>
-      <view class="loading-line"></view>
-      <view class="loading-line loading-line-short"></view>
-      <view class="loading-grid">
-        <view class="loading-cell"></view>
-        <view class="loading-cell"></view>
-        <view class="loading-cell"></view>
-      </view>
+    <view class="loading-line loading-line-title"></view>
+    <view class="loading-line"></view>
+    <view class="loading-line loading-line-short"></view>
+    <view class="loading-grid">
+      <view class="loading-cell"></view>
+      <view class="loading-cell"></view>
+      <view class="loading-cell"></view>
     </view>
     <view class="loading-map"></view>
   </view>
 
   <block wx:elif="{{walk}}">
     <view class="detail-content">
+      <!-- 记录信息区：B 骨架（细线分区 + serif 标题），不用大圆角卡片 -->
       <view class="detail-hero">
-        <view class="detail-hero-ribbon">
-          <view>{{source === 'feed' || source === 'share' ? '来自分享' : '我的足迹'}}</view>
-          <view>{{walk.detailMetrics.statusLabel}}</view>
+        <view class="detail-ribbon">
+          <text class="m4-eyebrow">{{source === 'feed' || source === 'share' ? '来自分享' : '我的足迹'}} · {{walk.detailMetrics.modeLabel}}</text>
+          <text class="m4-eyebrow detail-ribbon-status">{{walk.detailMetrics.statusLabel}}</text>
         </view>
 
-        <view class="detail-hero-body">
-          <view class="detail-hero-kicker">{{walk.detailMetrics.modeLabel}}</view>
-          <view class="detail-title">{{walk.themeTitle || '未命名漫步'}}</view>
-          <view class="detail-desc">{{walk.themeSnapshot.description || '这次漫步还没有留下主题说明。'}}</view>
+        <view class="m4-h1 detail-title">{{walk.themeTitle || '未命名漫步'}}<text class="detail-title-l2">{{walk.locationName || '未记录地点'}}</text></view>
 
-          <view class="detail-place-line">
-            <view class="detail-place-main">{{walk.locationName || '未记录地点'}}</view>
-            <view class="detail-place-sub">{{walk.createdAtLabel || '时间未记录'}}</view>
+        <view class="m4-caption detail-date">{{walk.createdAtLabel || '时间未记录'}}</view>
+        <view class="m4-body detail-lede">{{walk.themeSnapshot.description || '这次漫步还没有留下主题说明。'}}</view>
+
+        <view class="detail-progress">
+          <view class="detail-progress-head">
+            <text class="m4-caption">任务完成</text>
+            <text class="detail-progress-value">{{walk.detailMetrics.completedCount}} / {{walk.detailMetrics.missionTotalCount}}</text>
           </view>
-
-          <view class="progress-panel">
-            <view class="progress-panel-head">
-              <view class="progress-label">任务完成</view>
-              <view class="progress-value">{{walk.detailMetrics.completedCount}} / {{walk.detailMetrics.missionTotalCount}}</view>
-            </view>
-            <view class="progress-track">
-              <view class="progress-fill" style="width: {{walk.detailMetrics.missionProgressPercent}}%;"></view>
-            </view>
+          <view class="progress-track">
+            <view class="progress-fill" style="width: {{walk.detailMetrics.missionProgressPercent}}%;"></view>
           </view>
+        </view>
 
-          <button wx:if="{{canResume}}" class="primary-btn detail-resume-btn" bindtap="handleResumeWalk">
-            继续记录这次漫步
-          </button>
+        <button wx:if="{{canResume}}" class="m4-cta detail-resume-btn" bindtap="handleResumeWalk">
+          <text class="m4-cta-main">继续记录这次漫步</text>
+          <text class="m4-cta-arrow">→</text>
+        </button>
+
+        <view class="detail-stats">
+          <view class="detail-stat">
+            <view class="detail-stat-value">{{walk.routeStats.distanceLabel || '0 m'}}</view>
+            <view class="detail-stat-label">行走距离</view>
+          </view>
+          <view class="detail-stat">
+            <view class="detail-stat-value">{{walk.routeStats.durationLabel || '0秒'}}</view>
+            <view class="detail-stat-label">记录时长</view>
+          </view>
+          <view class="detail-stat">
+            <view class="detail-stat-value">{{walk.detailMetrics.evidenceCount}}</view>
+            <view class="detail-stat-label">采撷素材</view>
+          </view>
         </view>
       </view>
 
-      <view class="detail-stats">
-        <view class="detail-stat">
-          <view class="detail-stat-value">{{walk.routeStats.distanceLabel || '0 m'}}</view>
-          <view class="detail-stat-label">行走距离</view>
-        </view>
-        <view class="detail-stat">
-          <view class="detail-stat-value">{{walk.routeStats.durationLabel || '0秒'}}</view>
-          <view class="detail-stat-label">记录时长</view>
-        </view>
-        <view class="detail-stat">
-          <view class="detail-stat-value">{{walk.detailMetrics.evidenceCount}}</view>
-          <view class="detail-stat-label">采撷素材</view>
-        </view>
-      </view>
-
-      <view class="route-panel">
-        <view class="panel-head">
-          <view>
-            <view class="panel-kicker">路线回看</view>
-            <view class="panel-title">走过的位置</view>
+      <!-- 01 路线回看：细线分区 + serif 标题 -->
+      <view class="m4-sec">
+        <view class="sec-head">
+          <view class="sec-head-main">
+            <view class="m4-eyebrow">01 · 路线回看</view>
+            <view class="m4-h2 sec-head-title">走过的位置</view>
           </view>
-          <view class="panel-side-label">{{walk.detailMetrics.visibilityLabel}}</view>
+          <view class="m4-pill">{{walk.detailMetrics.visibilityLabel}}</view>
         </view>
 
         <view class="route-map-wrap">
@@ -97,13 +92,14 @@
         </view>
       </view>
 
-      <view class="mission-archive">
-        <view class="panel-head mission-archive-head">
-          <view>
-            <view class="panel-kicker">任务回看</view>
-            <view class="panel-title">一路收集的线索</view>
+      <!-- 02 任务回看：档案编号 + serif 标题 -->
+      <view class="m4-sec">
+        <view class="sec-head">
+          <view class="sec-head-main">
+            <view class="m4-eyebrow">02 · 任务回看</view>
+            <view class="m4-h2 sec-head-title">一路收集的线索</view>
           </view>
-          <view class="panel-side-label">{{walk.detailMetrics.photoCount}} 图 · {{walk.detailMetrics.videoCount}} 影 · {{walk.detailMetrics.audioCount}} 音</view>
+          <view class="m4-caption mission-archive-count">{{walk.detailMetrics.photoCount}} 图 · {{walk.detailMetrics.videoCount}} 影 · {{walk.detailMetrics.audioCount}} 音</view>
         </view>
 
         <view wx:if="{{walk.missionItems.length}}" class="mission-stack">
@@ -114,15 +110,10 @@
                 bindtap="switchMissionTab"
                 data-mission="{{missionItem.mission}}"
               >
-                <view class="mission-marker {{missionItem.isCompleted ? 'mission-marker-done' : ''}}">
-                  <view wx:if="{{!missionItem.isSupplemental}}" class="mission-marker-dot"></view>
-                  <view wx:else class="mission-marker-plus">+</view>
-                </view>
+                <view class="mission-index {{missionItem.isCompleted ? 'mission-index-done' : ''}}">0{{index + 1}}</view>
                 <view class="mission-row-copy">
                   <view class="mission-row-title">{{missionItem.label}}</view>
-                  <view class="mission-row-meta">
-                    {{missionItem.statusLabel}} · {{missionItem.evidenceCount}} 条记录
-                  </view>
+                  <view class="mission-row-meta">{{missionItem.statusLabel}} · {{missionItem.evidenceCount}} 条记录</view>
                 </view>
                 <view class="mission-row-action">{{activeMission === missionItem.mission ? '收起' : '展开'}}</view>
               </view>
@@ -131,30 +122,41 @@
                 <view class="mission-detail">
                   <view class="mission-detail-stats">
                     <view class="mission-detail-stat">
-                      <view class="mission-detail-number">{{missionItem.photoCount}}</view>
-                      <view class="mission-detail-label">图片</view>
+                      <text class="mission-detail-number">{{missionItem.photoCount}}</text>
+                      <text class="mission-detail-label">图</text>
                     </view>
                     <view class="mission-detail-stat">
-                      <view class="mission-detail-number">{{missionItem.videoCount}}</view>
-                      <view class="mission-detail-label">视频</view>
+                      <text class="mission-detail-number">{{missionItem.videoCount}}</text>
+                      <text class="mission-detail-label">影</text>
                     </view>
                     <view class="mission-detail-stat">
-                      <view class="mission-detail-number">{{missionItem.audioCount}}</view>
-                      <view class="mission-detail-label">录音</view>
+                      <text class="mission-detail-number">{{missionItem.audioCount}}</text>
+                      <text class="mission-detail-label">音</text>
                     </view>
                   </view>
 
-                  <view class="note-paper">
-                    <view class="note-title">文字记录</view>
-                    <view class="note-copy">{{missionItem.assets.noteText || '这个任务下还没有留下文字记录。'}}</view>
-                    <view wx:if="{{missionItem.assets.companionNote}}" class="companion-note">
-                      <view class="note-title">66 记录</view>
-                      <view class="note-copy">{{missionItem.assets.companionNote}}</view>
+                  <!-- B3 记录卡：拍立得 + 双页纸（左=用户写的，右=小猫66 的回话；没有回话左页占满） -->
+                  <view class="record-card">
+                    <view wx:if="{{missionItem.assets.photoList.length}}" class="record-polaroid">
+                      <image class="record-polaroid-img" src="{{missionItem.assets.photoList[0]}}" mode="aspectFill" />
+                      <image class="record-polaroid-stamp" src="/assets/stickers/stamp.png" mode="aspectFit"></image>
+                      <view class="record-polaroid-cap">{{shortDate && shortSpot ? shortDate + '　' + shortSpot : (shortDate || shortSpot)}}</view>
+                    </view>
+
+                    <view class="record-pages {{missionItem.assets.photoList.length ? 'record-pages-raised' : ''}}">
+                      <view class="record-page record-page-left j-paper">
+                        <view class="record-page-kicker">今天留下的字</view>
+                        <view class="record-page-text">{{missionItem.assets.noteText || '这个任务下还没有留下文字记录。'}}</view>
+                      </view>
+                      <view wx:if="{{missionItem.assets.companionNote}}" class="record-page record-page-right">
+                        <view class="record-page-kicker record-page-kicker-hand">小猫66</view>
+                        <view class="record-page-text">{{missionItem.assets.companionNote}}</view>
+                      </view>
                     </view>
                   </view>
 
                   <view class="media-section">
-                    <view class="media-title">图片记录</view>
+                    <view class="m4-caption media-title">图片记录</view>
                     <view wx:if="{{missionItem.assets.photoList.length}}" class="photo-grid">
                       <image
                         wx:for="{{missionItem.assets.photoList}}"
@@ -169,7 +171,7 @@
                   </view>
 
                   <view class="media-section">
-                    <view class="media-title">视频记录</view>
+                    <view class="m4-caption media-title">视频记录</view>
                     <view wx:if="{{missionItem.assets.videoList.length}}" class="video-list">
                       <video
                         wx:for="{{missionItem.assets.videoList}}"
@@ -185,7 +187,7 @@
                   </view>
 
                   <view class="media-section">
-                    <view class="media-title">录音记录</view>
+                    <view class="m4-caption media-title">录音记录</view>
                     <view wx:if="{{missionItem.assets.audioList.length}}" class="audio-list">
                       <view wx:for="{{missionItem.assets.audioList}}" wx:key="index" wx:for-item="audioItem" class="audio-tile">
                         <view class="audio-title">录音 {{index + 1}}</view>
@@ -197,8 +199,8 @@
 
                   <view class="mission-card-preview">
                     <view class="mission-card-preview-head">
-                      <view>
-                        <view class="media-title">打卡卡片</view>
+                      <view class="mission-card-preview-copy">
+                        <view class="m4-caption media-title">打卡卡片</view>
                         <view class="mission-card-hint">把这条任务整理成可保存的纪念图。</view>
                       </view>
                       <button
@@ -236,35 +238,39 @@
           </block>
         </view>
 
-        <view wx:else class="detail-empty-panel">
+        <view wx:else class="m4-empty">
+          <image class="detail-empty-illu" src="/assets/stickers/shell.png" mode="aspectFit"></image>
           <view class="detail-empty-title">这次漫步还没有任务级记录</view>
           <view class="detail-empty-copy">可以回到探索页开始新的路线，把下一次的线索留在足迹册里。</view>
         </view>
       </view>
-    </view>
 
-    <view wx:if="{{walk.canShare || walk.canDelete}}" class="detail-action-bar">
-      <button
-        wx:if="{{walk.canShare}}"
-        class="primary-btn action-main"
-        open-type="share"
-        bindtap="handleShareTap"
-      >
-        分享这次漫步
-      </button>
-      <button
-        wx:if="{{walk.canDelete}}"
-        class="danger-action-btn action-delete"
-        bindtap="handleDeleteWalk"
-        loading="{{isDeletingWalk}}"
-        disabled="{{isDeletingWalk}}"
-      >
-        删除记录
-      </button>
+      <view wx:if="{{walk.canShare || walk.canDelete}}" class="detail-action-bar">
+        <button
+          wx:if="{{walk.canShare}}"
+          class="m4-cta detail-action-main"
+          open-type="share"
+          bindtap="handleShareTap"
+        >
+          <text class="m4-cta-main">分享这次漫步</text>
+          <text class="m4-cta-arrow">→</text>
+        </button>
+        <button
+          wx:if="{{walk.canDelete}}"
+          class="detail-delete-btn"
+          bindtap="handleDeleteWalk"
+          loading="{{isDeletingWalk}}"
+          disabled="{{isDeletingWalk}}"
+        >
+          删除记录
+        </button>
+      </view>
     </view>
   </block>
 
-  <view wx:else class="detail-empty-panel detail-empty-page">
+  <view wx:else class="m4-empty detail-empty-page j-empty">
+    <view class="detail-empty-tape j-tape"></view>
+    <image class="detail-empty-illu" src="/assets/stickers/island.png" mode="aspectFit"></image>
     <view class="detail-empty-title">没有找到这条足迹</view>
     <view class="detail-empty-copy">这条记录可能已被删除，或当前账号没有查看权限。</view>
   </view>
@@ -298,8 +304,8 @@
         </scroll-view>
       </view>
       <view class="modal-actions">
-        <button class="ghost-btn modal-action" bindtap="closeMissionCardModal">关闭</button>
-        <button class="primary-btn modal-action" bindtap="handleSaveMissionCardToAlbum">保存到本地</button>
+        <button class="modal-action modal-action-close" bindtap="closeMissionCardModal">关闭</button>
+        <button class="modal-action modal-action-save" bindtap="handleSaveMissionCardToAlbum">保存到本地</button>
       </view>
     </view>
   </view>

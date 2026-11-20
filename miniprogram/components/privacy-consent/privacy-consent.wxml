@@ -1,5 +1,6 @@
 <view wx:if="{{visible}}" class="privacy-mask" catchtap="noop">
-  <view class="privacy-panel" catchtap="noop">
+  <view class="privacy-panel j-paper" catchtap="noop">
+    <view class="j-tape j-tape-top"></view>
     <view class="privacy-title">{{title}}</view>
     <view class="privacy-content">{{content}}</view>
     <view class="privacy-contract-row">

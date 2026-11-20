@@ -1,0 +1,267 @@
+/* B3 记录卡（拍立得 + 双页纸）：足迹列表每张卡。
+   组件 styleIsolation 是 apply-shared，页面/app 的 .m4-* 类可用（.m4-paper 纸纹靠它）；
+   圆角 / 阴影 / 字号按设计规格写死在组件内，颜色只走 --m4-* token，不新增色值。 */
+.history-record {
+  margin-bottom: 36rpx;
+  transition-property: transform, opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.history-record-press {
+  transform: scale(0.985);
+  opacity: 0.92;
+}
+
+/* ---------- 卡头：主题 + 状态 ---------- */
+.history-record-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.history-record-head-copy {
+  flex: 1;
+  min-width: 0;
+  padding-right: 18rpx;
+}
+
+.history-record-title {
+  font-family: var(--m4-serif);
+  font-size: 34rpx;
+  line-height: 1.35;
+  letter-spacing: 1rpx;
+  color: var(--m4-ink);
+  word-break: break-word;
+}
+
+.history-record-meta {
+  margin-top: 10rpx;
+  font-size: 20rpx;
+  line-height: 1.45;
+  color: var(--m4-ink-3);
+  word-break: break-word;
+}
+
+.history-record-dot {
+  margin: 0 8rpx;
+  color: var(--m4-line-post);
+}
+
+.history-record-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  height: 38rpx;
+  padding: 0 14rpx;
+  border: 1rpx solid var(--m4-line);
+  border-radius: 2rpx;
+  font-size: 18rpx;
+  line-height: 1;
+  letter-spacing: 1rpx;
+  color: var(--m4-ink-2);
+}
+
+.history-record-pill-on {
+  border-color: var(--m4-sea);
+  color: var(--m4-sea);
+}
+
+/* ---------- 拍立得 ---------- */
+.history-record-polaroid {
+  width: 84%;
+  margin: 24rpx auto 0;
+  padding: 16rpx 16rpx 0;
+  box-sizing: border-box;
+  background: #fff;
+  border-radius: 10rpx;
+  box-shadow: 0 10rpx 30rpx rgba(74, 58, 32, 0.13);
+  transform: rotate(-1deg);
+}
+
+.history-record-polaroid-img {
+  display: block;
+  width: 100%;
+  height: 380rpx;
+  border-radius: 4rpx;
+  background: var(--m4-paper-deep);
+}
+
+.history-record-polaroid-cap {
+  height: 74rpx;
+  line-height: 74rpx;
+  overflow: hidden;
+  text-align: center;
+  font-family: var(--m4-hand);
+  font-size: 25rpx;
+  letter-spacing: 1rpx;
+  color: var(--m4-ink-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 双页纸（没有照片时直接上移，没有回话时左页占满） ---------- */
+.history-record-pages {
+  display: flex;
+  margin: 24rpx 6rpx 0;
+}
+
+.history-record-pages-raised {
+  margin-top: -12rpx;
+}
+
+.history-record-page {
+  flex: 1;
+  min-width: 0;
+  padding: 34rpx 26rpx 36rpx;
+  border-radius: 18rpx;
+  border: 1rpx solid var(--m4-line-soft);
+  box-shadow: 0 10rpx 30rpx rgba(74, 58, 32, 0.1);
+}
+
+.history-record-page-left {
+  background-color: var(--m4-paper);
+}
+
+.history-record-page-right {
+  margin-left: 14rpx;
+  transform: rotate(1.4deg);
+  background-color: var(--m4-paper-deep);
+}
+
+.history-record-kicker {
+  font-family: var(--m4-serif);
+  font-size: 21rpx;
+  line-height: 1.4;
+  letter-spacing: 2rpx;
+  color: var(--m4-ink-3);
+}
+
+.history-record-kicker-hand {
+  font-family: var(--m4-hand);
+  font-size: 23rpx;
+  color: var(--m4-sea);
+}
+
+.history-record-text {
+  margin-top: 18rpx;
+  font-size: 26rpx;
+  line-height: 1.85;
+  color: var(--m4-ink);
+  word-break: break-word;
+}
+
+/* ============================================================
+   手账质感升级（2026-11-20）：整张卡改成一张纸 + 打孔 + 拍立得白边
+   装饰全部 pointer-events: none（.j-* 已内置），不影响点击与尺寸。
+   ============================================================ */
+.history-record {
+  position: relative;
+  margin-bottom: 34rpx;
+  padding: 30rpx 26rpx 32rpx 48rpx;
+  box-sizing: border-box;
+  border: 1rpx solid rgba(201, 183, 149, 0.36);
+  border-radius: 4rpx;
+}
+
+/* 左缘两个打孔，像从卡册里撕下来的一页 */
+.history-record-hole {
+  position: absolute;
+  left: 10rpx;
+  width: 26rpx;
+  height: 26rpx;
+  border-radius: 50%;
+  background-color: #ded3bd;
+  box-shadow:
+    inset 0 3rpx 5rpx rgba(70, 54, 30, 0.36),
+    0 0 0 3rpx rgba(255, 253, 248, 0.9),
+    0 1rpx 0 rgba(255, 255, 255, 0.95);
+  pointer-events: none;
+}
+.history-record-hole-top {
+  top: 24rpx;
+}
+.history-record-hole-bottom {
+  bottom: 24rpx;
+}
+
+/* 拍立得：白边相纸，投影只留纸张落影 */
+.history-record-polaroid {
+  width: 78%;
+  margin: 26rpx auto 0;
+  padding: 12rpx 12rpx 0;
+  background-color: #fffdf8;
+  border: 1rpx solid rgba(201, 183, 149, 0.5);
+  border-radius: 2rpx;
+  box-shadow:
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.9),
+    0 2rpx 5rpx rgba(36, 31, 25, 0.07),
+    0 12rpx 24rpx rgba(74, 58, 32, 0.1);
+  transform: rotate(-1.2deg);
+}
+.history-record-polaroid-img {
+  height: 300rpx;
+  border-radius: 0;
+  background-color: #efe7d8;
+  background-image: var(--j-paper-note);
+  background-size: 320rpx 320rpx;
+}
+.history-record-polaroid-cap {
+  height: 62rpx;
+  line-height: 62rpx;
+  font-size: 23rpx;
+}
+
+/* 卡片底已经是纸，两块正文不再各自套纸：右边回话用一道缝线分开 */
+.history-record-pages {
+  margin: 26rpx 0 0;
+}
+.history-record-pages-raised {
+  margin-top: 22rpx;
+}
+.history-record-page {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.history-record-page-left {
+  background-color: transparent;
+}
+.history-record-page-right {
+  margin-left: 20rpx;
+  padding-left: 20rpx;
+  transform: none;
+  border-left: 2rpx dashed rgba(201, 183, 149, 0.7);
+  background-color: transparent;
+}
+.history-record-kicker {
+  font-size: 20rpx;
+}
+.history-record-text {
+  margin-top: 14rpx;
+  line-height: 1.8;
+}
+
+/* 状态 pill 保持原尺寸，只把边角收得更像小邮戳 */
+.history-record-pill {
+  border-radius: 2rpx;
+  background-color: rgba(255, 253, 248, 0.6);
+}
+
+/* 拍立得右上角贴一枚邮票：这张照片是寄回来的 */
+.history-record-polaroid {
+  position: relative;
+}
+.history-record-pola-stamp {
+  position: absolute;
+  top: 8rpx;
+  right: 8rpx;
+  width: 64rpx;
+  height: 64rpx;
+  opacity: 0.95;
+  transform: rotate(5deg);
+  pointer-events: none;
+  z-index: 2;
+}

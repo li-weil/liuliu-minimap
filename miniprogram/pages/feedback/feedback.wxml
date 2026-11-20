@@ -1,9 +1,17 @@
 <view class="page-shell feedback-page">
+  <!-- 页眉：手写标题 + 页码 + 缝线 -->
+  <view class="fb-pagehead j-pagehead">
+    <view class="section-title fb-title">举报 / 反馈</view>
+    <view class="j-pagehead-meta">
+      <image class="fb-page-deco" src="/assets/stickers/anchor.png" mode="aspectFit"></image>
+      <text class="fb-page-no">P.06</text>
+    </view>
+  </view>
+
   <view class="section-card feedback-card">
-    <view class="section-title">举报 / 反馈</view>
     <view class="feedback-copy">如果你在{{sceneLabel}}中看到不当内容、误导信息或让人不舒服的互动，可以在这里提交，我们会尽快处理。</view>
 
-    <view class="section-subtitle">问题类型</view>
+    <view class="section-subtitle feedback-label">问题类型</view>
     <view class="category-list">
       <view
         wx:for="{{categoryOptions}}"
@@ -16,7 +24,7 @@
       </view>
     </view>
 
-    <view class="section-subtitle">问题描述</view>
+    <view class="section-subtitle feedback-label">问题描述</view>
     <textarea
       class="feedback-textarea"
       maxlength="500"
@@ -25,11 +33,13 @@
       bindinput="handleMessageInput"
     />
 
-    <view class="feedback-meta">当前场景：{{sceneLabel}}</view>
-    <view class="feedback-meta">房间编号：{{roomId || '未关联房间'}}</view>
-    <view wx:if="{{targetNickName}}" class="feedback-meta">涉及成员：{{targetNickName}}</view>
+    <view class="feedback-meta-list">
+      <view class="feedback-meta">当前场景：{{sceneLabel}}</view>
+      <view class="feedback-meta">房间编号：{{roomId || '未关联房间'}}</view>
+      <view wx:if="{{targetNickName}}" class="feedback-meta">涉及成员：{{targetNickName}}</view>
+    </view>
 
-    <button class="primary-btn feedback-submit" bindtap="handleSubmit" loading="{{submitting}}" disabled="{{submitting}}">
+    <button class="primary-btn feedback-submit j-press" bindtap="handleSubmit" loading="{{submitting}}" disabled="{{submitting}}">
       提交举报 / 反馈
     </button>
   </view>

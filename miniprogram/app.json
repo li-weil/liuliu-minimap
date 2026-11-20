@@ -22,9 +22,9 @@
   ],
   "window": {
     "navigationBarTitleText": "遛遛东澳",
-    "navigationBarBackgroundColor": "#f5f2ed",
+    "navigationBarBackgroundColor": "#f4efe6",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f5f2ed",
+    "backgroundColor": "#f4efe6",
     "backgroundTextStyle": "light"
   },
   "permission": {
@@ -35,7 +35,7 @@
   "tabBar": {
     "color": "#6f6a5f",
     "selectedColor": "#5a5a40",
-    "backgroundColor": "#fcfaf6",
+    "backgroundColor": "#fbf7ef",
     "borderStyle": "black",
     "list": [
       {

@@ -11,8 +11,8 @@ const MAX_INPUT_CHARS = 120;
 // 单条存储内容上限：用户输入 120 字、模型回复 ≤80 字，240 字留给历史脏数据，
 // 不让一条坏字段把 storage 撑大。
 const MAX_STORED_CONTENT_CHARS = 240;
-// 合规口径：不用第一人称自称小猫（会被判到「拟人化互动」类目），改成第三人称导览。
-const WELCOME_TEXT = '遛遛是岛上的本地导览：船班、吃饭、怎么走，或者哪里看日落，都可以问我。';
+// 合规口径：不用第一人称自称小猫（会被判到「拟人化互动」类目）；手账简约版只留一句能问什么。
+const WELCOME_TEXT = '船班、吃饭、怎么走、哪里看日落，都可以问。';
 const ROLE_USER = 'user';
 const ROLE_ASSISTANT = 'assistant';
 

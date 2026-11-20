@@ -1,423 +1,176 @@
+/* M4 · 手账简约：白纸底 + 一行手写标题 + 区块之间只用留白（64rpx）。
+   注意本文件有外部自检锚点（scripts/verify_dongao_walk.js、verify_dongao_chat_entry.js）：
+   - 地图/地点之后直接是 .location-status-bar，中间不再有打卡进度条；
+   - @keyframes location-pulse 之后才是浮标那 4 条规则。
+   保存栏高度 = 上下 padding 18/28rpx + save-btn 96rpx，与 .record-save-spacer 配对，改这里必须同步。 */
 .record-page {
-  background: linear-gradient(180deg, #f4efe6 0%, #efe7da 100%);
-  padding-bottom: 0;
-}
-
-.record-hero,
-.dongao-spot-bar,
-.location-status-bar,
-.track-time-strip,
-.mission-workbench {
-  animation: record-panel-enter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.record-hero {
-  overflow: hidden;
-  margin-bottom: 22rpx;
-  border-radius: 32rpx;
-  background: #fffdf8;
-  border: 1rpx solid rgba(126, 111, 89, 0.16);
-  box-shadow: 0 16rpx 36rpx rgba(77, 62, 38, 0.09);
-}
-
-.record-theme-stage {
-  display: flex;
-  align-items: stretch;
-  justify-content: space-between;
-  min-height: 246rpx;
-  padding: 30rpx 28rpx;
-  background: #faf4ea;
+  min-height: 100vh;
   box-sizing: border-box;
-  border-bottom: 1rpx dashed rgba(126, 111, 89, 0.24);
+  padding-bottom: 0;
+  background: transparent;
+  color: var(--m4-ink);
 }
 
-.record-theme-copy {
-  min-width: 0;
-  flex: 1;
-  padding-right: 22rpx;
+/* ---------- 一行标题 + 地点 ---------- */
+.record-hero {
+  padding-top: 8rpx;
 }
 
-.record-kicker {
-  display: inline-block;
-  max-width: 100%;
-  padding: 8rpx 15rpx;
-  border-radius: 999rpx;
-  background: rgba(98, 98, 71, 0.1);
-  color: #626247;
-  font-size: 21rpx;
-  line-height: 1.25;
+.record-title {
+  font-family: var(--m4-hand);
+  font-size: 52rpx;
+  line-height: 1.4;
+  letter-spacing: 1rpx;
+  color: var(--m4-ink);
   word-break: break-word;
-}
-
-.record-stage-title {
-  margin-top: 18rpx;
-  color: #241f19;
-  font-size: 40rpx;
-  line-height: 1.3;
-  font-weight: 700;
-  word-break: break-word;
-}
-
-.record-stage-desc {
-  margin-top: 14rpx;
-  color: #746b5f;
-  font-size: 25rpx;
-  line-height: 1.65;
-  word-break: break-word;
-}
-
-.record-stage-stamp {
-  width: 138rpx;
-  min-height: 138rpx;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border-radius: 24rpx;
-  background: #626247;
-  color: #fffdf8;
-  box-shadow: inset 0 0 0 2rpx rgba(255, 253, 248, 0.22);
-}
-
-.record-stage-glyph {
-  max-width: 108rpx;
-  font-size: 58rpx;
-  line-height: 1;
-  font-weight: 750;
-  text-align: center;
-  word-break: break-word;
-}
-
-.record-stage-stamp-text {
-  margin-top: 10rpx;
-  color: rgba(255, 253, 248, 0.78);
-  font-size: 20rpx;
-  line-height: 1.25;
-}
-
-.record-map-stage {
-  overflow: hidden;
-  height: 380rpx;
-  background: #efe7da;
 }
 
 .record-map {
   width: 100%;
-  height: 380rpx;
+  height: 360rpx;
+  margin-top: 32rpx;
 }
 
-.record-hero-footer {
-  padding: 24rpx 28rpx 28rpx;
-}
-
-.record-meta-grid {
-  display: flex;
-  margin-bottom: 22rpx;
-}
-
-.record-meta-item {
-  flex: 1;
-  min-width: 0;
-  padding-right: 20rpx;
-}
-
-.record-meta-label {
-  color: #9a9082;
-  font-size: 21rpx;
-  line-height: 1.25;
-  margin-bottom: 8rpx;
-}
-
-.record-meta-value {
-  color: #3a332b;
-  font-size: 25rpx;
-  line-height: 1.45;
-  font-weight: 600;
+.record-meta {
+  margin-top: 24rpx;
+  font-size: 22rpx;
+  line-height: 1.75;
+  color: var(--m4-ink-3);
   word-break: break-word;
 }
 
-.hero-progress-head {
-  display: flex;
-  justify-content: space-between;
-  color: #746b5f;
-  font-size: 22rpx;
-  line-height: 1.35;
-  margin-bottom: 12rpx;
-}
-
-.hero-progress-track {
-  height: 12rpx;
-  border-radius: 999rpx;
-  overflow: hidden;
-  background: rgba(126, 111, 89, 0.16);
-}
-
-.hero-progress-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: #626247;
-  transition-property: width;
-  transition-duration: 260ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.dongao-spot-bar {
-  display: flex;
-  align-items: center;
-  margin-bottom: 16rpx;
-  padding: 18rpx 22rpx;
-  box-sizing: border-box;
-  border-radius: 30rpx;
-  background: #faf4ea;
-  border: 1rpx solid rgba(126, 111, 89, 0.16);
-}
-
-.dongao-spot-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: baseline;
-}
-
-.dongao-spot-island {
-  flex-shrink: 0;
-  color: #2f6f6a;
-  font-size: 22rpx;
-  line-height: 1.35;
-  font-weight: 700;
-}
-
-.dongao-spot-divider {
-  flex-shrink: 0;
-  margin: 0 8rpx;
-  color: #9a9082;
-  font-size: 22rpx;
-  line-height: 1.35;
-}
-
-.dongao-spot-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: #241f19;
-  font-size: 26rpx;
-  line-height: 1.35;
-  font-weight: 700;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.dongao-spot-distance {
-  flex-shrink: 0;
-  margin-left: 14rpx;
-  padding: 6rpx 14rpx;
-  border-radius: 999rpx;
-  background: #e2efe9;
-  color: #2f6f6a;
-  font-size: 21rpx;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-
-.dongao-spot-progress {
-  flex-shrink: 0;
-  margin-left: 12rpx;
-  color: #626247;
-  font-size: 22rpx;
-  line-height: 1.35;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
+/* ---------- 定位：一行状态 + 时段，不加线 ---------- */
 .location-status-bar {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-  column-gap: 12rpx;
+  display: flex;
   align-items: center;
-  margin-bottom: 16rpx;
-  padding: 20rpx;
-  box-sizing: border-box;
-  border-radius: 30rpx;
-  background: #fffdf8;
-  border: 1rpx solid rgba(126, 111, 89, 0.16);
-  box-shadow: 0 12rpx 28rpx rgba(77, 62, 38, 0.06);
+  margin-top: 64rpx;
 }
 
-.location-status-copy-cell {
+.location-status-main {
+  flex: 1;
   min-width: 0;
+}
+
+.location-status-line {
   display: flex;
   align-items: center;
 }
 
 .location-status-dot {
-  width: 20rpx;
-  height: 20rpx;
-  margin-right: 16rpx;
+  width: 14rpx;
+  height: 14rpx;
+  margin-right: 14rpx;
   flex-shrink: 0;
   border-radius: 50%;
-  background: #b88445;
-  box-shadow: 0 0 0 8rpx rgba(184, 132, 69, 0.12);
+  background: var(--m4-line-post);
 }
 
 .location-status-dot-active {
-  background: #66704a;
-  box-shadow: 0 0 0 8rpx rgba(102, 112, 74, 0.14);
+  background: var(--m4-sea);
   animation: location-pulse 1.8s ease-in-out infinite;
 }
 
-.location-status-main {
-  min-width: 0;
-}
-
 .location-status-title {
-  color: #241f19;
-  font-size: 27rpx;
-  line-height: 1.35;
-  font-weight: 700;
-}
-
-.location-status-copy {
-  margin-top: 6rpx;
-  color: #746b5f;
-  font-size: 22rpx;
-  line-height: 1.5;
-  word-break: break-word;
+  font-size: 26rpx;
+  line-height: 1.4;
+  color: var(--m4-ink);
 }
 
 .location-status-duration {
-  min-width: 0;
-  text-align: center;
-}
-
-.location-status-number {
-  color: #3f402f;
+  margin-left: 18rpx;
+  font-family: var(--m4-serif);
   font-size: 24rpx;
-  line-height: 1.35;
-  font-weight: 700;
+  line-height: 1.4;
+  color: var(--m4-ink-2);
 }
 
-.location-status-label {
-  margin-top: 4rpx;
-  color: #9a9082;
-  font-size: 19rpx;
-  line-height: 1.25;
-}
-
-.location-toggle-cell {
-  min-width: 0;
-  width: 100%;
-}
-
-.location-toggle-btn {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  min-height: 72rpx;
-  padding: 18rpx 6rpx;
-  border-radius: 22rpx;
-  font-size: 24rpx;
-  line-height: 1.2;
-  white-space: nowrap;
-  box-sizing: border-box;
-}
-
-.track-time-strip {
-  display: flex;
-  align-items: center;
-  margin-bottom: 22rpx;
-  padding: 18rpx 22rpx;
-  border-radius: 26rpx;
-  background: rgba(250, 244, 234, 0.86);
-  box-shadow: inset 0 0 0 1rpx rgba(126, 111, 89, 0.12);
-}
-
-.track-time-item {
-  flex: 1;
-  min-width: 0;
-}
-
-.track-time-label {
-  color: #9a9082;
-  font-size: 20rpx;
-  line-height: 1.25;
-  margin-bottom: 6rpx;
-}
-
-.track-time-value {
-  color: #3a332b;
-  font-size: 23rpx;
-  line-height: 1.35;
-  font-weight: 600;
+.location-status-track {
+  margin-top: 8rpx;
+  padding-left: 28rpx;
+  font-size: 22rpx;
+  line-height: 1.75;
+  color: var(--m4-ink-3);
   word-break: break-word;
 }
 
-.track-time-divider {
-  width: 1rpx;
-  height: 46rpx;
-  margin: 0 20rpx;
-  background: rgba(126, 111, 89, 0.18);
+.location-toggle-btn {
+  flex-shrink: 0;
+  margin-left: 20rpx;
+  min-width: 120rpx;
+  min-height: 64rpx;
+  padding: 0 20rpx;
+  font-size: 22rpx;
+  line-height: 1.2;
+  border-radius: 2rpx;
+  box-sizing: border-box;
 }
 
+/* ---------- 任务：一个标签 + A2 任务卡 ---------- */
 .mission-workbench {
-  margin-bottom: 24rpx;
-  padding: 28rpx;
-  border-radius: 32rpx;
-  background: #fffdf8;
-  border: 1rpx solid rgba(126, 111, 89, 0.16);
-  box-shadow: 0 16rpx 36rpx rgba(77, 62, 38, 0.08);
+  margin-top: 64rpx;
 }
 
 .mission-workbench-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 22rpx;
+  margin-bottom: 24rpx;
+  font-family: var(--m4-hand);
+  font-size: 30rpx;
+  line-height: 1.4;
+  letter-spacing: 1rpx;
+  color: var(--m4-ink-2);
 }
 
-.mission-count-badge {
-  min-width: 82rpx;
-  margin-left: 18rpx;
-  padding: 11rpx 16rpx;
-  border-radius: 999rpx;
-  text-align: center;
-  background: rgba(98, 98, 71, 0.1);
-  color: #626247;
-  font-size: 22rpx;
-  line-height: 1.25;
-  font-weight: 700;
-}
-
-.record-save-spacer {
-  height: 168rpx;
-}
-
+/* ---------- 底部保存栏（sticky + 安全区，高度与 spacer 配对） ---------- */
 .save-action-bar {
   position: sticky;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 20;
+  display: flex;
+  flex-direction: column;
   margin-left: -32rpx;
   margin-right: -32rpx;
   padding: 18rpx 32rpx 28rpx;
-  background: rgba(244, 239, 230, 0.96);
-  border-top: 1rpx solid rgba(126, 111, 89, 0.16);
-  box-shadow: 0 -12rpx 28rpx rgba(77, 62, 38, 0.08);
+  padding-bottom: calc(28rpx + env(safe-area-inset-bottom));
+  background: var(--m4-bg);
 }
 
+.record-save-spacer {
+  height: calc(190rpx + env(safe-area-inset-bottom));
+}
+
+/* 微信 button 自带 width: 184px，普通 class 覆盖不掉，主按钮必须撑满一行 */
 .save-btn {
-  width: 100%;
+  width: 100% !important;
+  margin: 0;
   min-height: 96rpx;
-  line-height: 1.2;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+
+.save-btn .m4-cta-main {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.save-btn .m4-cta-arrow {
+  flex-shrink: 0;
+  margin-left: 16rpx;
+}
+
+.save-btn-disabled {
+  opacity: 0.6;
 }
 
 .save-progress-card {
-  margin-bottom: 16rpx;
-  padding: 18rpx 20rpx;
-  border-radius: 24rpx;
-  background: #fffdf8;
-  box-shadow: inset 0 0 0 1rpx rgba(126, 111, 89, 0.14);
+  margin-bottom: 14rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 2rpx;
+  background: var(--m4-paper-deep);
 }
 
 .save-progress-head {
@@ -430,54 +183,38 @@
   flex: 1;
   min-width: 0;
   margin-right: 16rpx;
-  color: #241f19;
-  font-size: 24rpx;
-  line-height: 1.45;
-  font-weight: 650;
+  font-size: 22rpx;
+  line-height: 1.75;
+  color: var(--m4-ink);
   word-break: break-word;
 }
 
 .save-progress-percent {
   flex-shrink: 0;
-  color: #626247;
-  font-size: 24rpx;
-  line-height: 1.45;
-  font-weight: 700;
+  font-family: var(--m4-serif);
+  font-size: 22rpx;
+  line-height: 1.4;
+  color: var(--m4-ink-2);
 }
 
 .save-progress-meta {
   margin-top: 8rpx;
-  color: #746b5f;
-  font-size: 21rpx;
-  line-height: 1.45;
+  font-size: 22rpx;
+  line-height: 1.75;
+  color: var(--m4-ink-3);
 }
 
 .save-progress-track {
-  margin-top: 14rpx;
-  height: 12rpx;
-  border-radius: 999rpx;
-  background: rgba(126, 111, 89, 0.16);
-  overflow: hidden;
+  margin-top: 12rpx;
+  height: 2rpx;
+  background: var(--m4-line);
 }
 
 .save-progress-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: #626247;
+  height: 2rpx;
+  background: var(--m4-sea);
   transition-property: width;
   transition-duration: 220ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes record-panel-enter {
-  0% {
-    opacity: 0;
-    transform: translateY(16rpx);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 @keyframes location-pulse {
@@ -495,9 +232,9 @@
   }
 }
 
-/* M3「问问遛遛」浮标（追加在文件末尾，别插进 M2 点位条区间）：
-   save-action-bar 是 sticky，高度 = 上下 padding 18/28rpx + 按钮 96rpx = 142rpx，再叠底部安全区；
-   bottom 从 220rpx 起步（142 + 78 余量）并加 env(safe-area-inset-bottom)，不遮保存按钮。 */
+/* M3「问问遛遛」浮标（追加在文件末尾，别插进点位条区间）：
+   save-action-bar 是 sticky，高度 = 18 + 28 + 96 = 142rpx，再叠底部安全区；
+   bottom 从 220rpx 起步并加 env(safe-area-inset-bottom)，不遮保存按钮。本轮不动浮标。 */
 .record-chat-entry {
   position: relative;
   z-index: 30;
@@ -530,4 +267,73 @@
 .record-chat-fab-hover {
   transform: scale(0.94);
   opacity: 0.92;
+}
+
+/* ============================================================
+   手账质感（2026-11-20）：纸张层级 + 缝线 + 空态便签
+   只在本段追加，不改上面的保存栏高度与 .record-save-spacer 的配对。
+   ============================================================ */
+
+/* 空态：一张压了和纸胶带的虚线便签，原文案仍居中。 */
+.record-empty-note {
+  position: relative;
+  width: 560rpx;
+  box-sizing: border-box;
+  margin: 24rpx auto 0;
+  padding: 58rpx 32rpx 52rpx;
+  border-color: rgba(201, 183, 149, 0.72);
+  border-radius: 4rpx;
+  background-color: rgba(250, 244, 234, 0.86);
+  background-image: var(--j-paper-note);
+  background-size: 320rpx 320rpx;
+  background-repeat: repeat;
+}
+
+.record-empty-tape {
+  left: 50%;
+  top: -18rpx;
+  margin-left: -76rpx;
+  transform: rotate(-2.4deg);
+}
+
+.record-empty-text {
+  font-family: var(--m4-hand);
+  font-size: 30rpx;
+  line-height: 1.7;
+  letter-spacing: 1rpx;
+  color: var(--m4-ink-2);
+}
+
+/* 有漫步时：头部（标题 / 地图 / 地点）下沿一道缝线。
+   绝对定位，不撑高度、不吃点击，也不改原有间距。 */
+.record-hero {
+  position: relative;
+}
+
+.record-hero::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -30rpx;
+  height: 0;
+  border-top: 2rpx dashed rgba(201, 183, 149, 0.62);
+  pointer-events: none;
+}
+
+/* 保存栏也盖上同一张底纸，滚动到底部时不出现一块纯色。 */
+.record-page .save-action-bar {
+  background-color: var(--m4-bg);
+  background-image: var(--j-paper-page);
+  background-size: 384rpx 384rpx;
+  background-repeat: repeat;
+}
+
+/* 海风贴纸：空态便签上的小岛 */
+.record-empty-illu {
+  display: block;
+  width: 132rpx;
+  height: 132rpx;
+  margin: 4rpx auto 10rpx;
+  opacity: 0.55;
 }

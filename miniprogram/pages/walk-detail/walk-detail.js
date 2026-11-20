@@ -245,6 +245,33 @@ function hasMissionCheckIn(walk, mission) {
   return review.status === 'checked_in' || !!review.checkedInAt || review.passed === true;
 }
 
+// B3 拍立得下沿的短落款：月.日（5.29）。createdAt / createdAtLabel 都缺失时给空串，不出现 undefined / NaN。
+function formatShortDate(walk) {
+  const label = String((walk && walk.createdAtLabel) || '').trim();
+  const matched = label.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (matched) {
+    return Number(matched[2]) + '.' + Number(matched[3]);
+  }
+  const raw = walk ? walk.createdAt : '';
+  if (raw === null || raw === undefined || raw === '') {
+    return '';
+  }
+  const date = new Date(Number(raw));
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return (date.getMonth() + 1) + '.' + date.getDate();
+}
+
+// 点位名截到 10 个字，拍立得下沿不折行。
+function formatShortSpot(walk) {
+  const text = String((walk && walk.locationName) || '').trim();
+  if (!text) {
+    return '';
+  }
+  return text.length > 10 ? text.slice(0, 10) : text;
+}
+
 function buildMissionItems(walk) {
   const missionAssetMap = walk.missionAssetMap || {};
   const themeMissions = Array.isArray(walk.themeSnapshot && walk.themeSnapshot.missions)
@@ -434,6 +461,8 @@ Page({
     loading: true,
     source: 'history',
     walk: null,
+    shortDate: '',
+    shortSpot: '',
     canResume: false,
     activeMission: '',
     currentMissionCardSrc: '',
@@ -524,6 +553,8 @@ Page({
       const mapCenter = getMapCenter(walk && walk.routePoints, walk);
       this.setData({
         walk,
+        shortDate: formatShortDate(walk),
+        shortSpot: formatShortSpot(walk),
         canResume: !!(walk && walk.status === 'active'),
         activeMission: walk && walk.missionItems && walk.missionItems.length ? walk.missionItems[0].mission : '',
         mapCenterLatitude: mapCenter.latitude,

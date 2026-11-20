@@ -1,6 +1,6 @@
 // 「问问遛遛」：二期 AI Agent 的常驻入口（tab 2）。
-// 开关 dongaoChatEnabled 打开时，hero 下渲染 components/chat-panel 的 tab 形态；
-// 关闭时保留原来的兜底卡片，不假装已经能对话。口径：.tmp/m3-contract.md §3.6。
+// M4 视觉：页面壳是 B 骨架（白底 + eyebrow + 衬线大标题），开关打开时渲染 components/chat-panel 的 tab 形态；
+// 关闭时走 B 骨架的兜底段落，不假装已经能对话。口径：.tmp/m3-contract.md §3.6 / .tmp/m4-b-rules.md。
 const { dongaoChatEnabled } = require('../../utils/config');
 
 Page({

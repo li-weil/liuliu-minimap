@@ -1,4 +1,4 @@
-// 双入口共用的「遛遛」对话面板。
+// 双入口共用的「问问遛遛」对话面板。
 // - entry="tab"：pages/chat 内联卡片，无遮罩、无关闭按钮。
 // - entry="mission"：record 页底部浮层，固定遮罩 + 底部面板 + 关闭按钮 + 打开时锁滚动。
 // 消息区 / 输入区 / 发送态只有一份（wxml 里用 template 复用），差异只在布局和 context。
@@ -15,7 +15,7 @@ const PLACEHOLDERS = {
 
 function buildRateTip(limit) {
   const total = Number(limit) > 0 ? Math.round(Number(limit)) : DEFAULT_LIMIT;
-  return '今天已经聊满 ' + total + ' 次，明天再来找遛遛';
+  return '今天已经聊满 ' + total + ' 次，明天再来。';
 }
 
 function createPanelState() {

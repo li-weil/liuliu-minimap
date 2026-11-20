@@ -6,6 +6,8 @@ dist/
 private/
 feature-worklog/
 .tmp/
+.tmp-shot/
+.ego-*/
 .cloudbase/credentials*.env
 cloudbaserc.json
 Temp/

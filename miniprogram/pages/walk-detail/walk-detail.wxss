@@ -1,343 +1,248 @@
+/* M4 · B 骨架：白纸底 + 细线分区 + serif 标题；旧的大圆角卡片/重投影全部移除。
+   颜色与字体只用 styles/m4.wxss 的 token，全局 .m4-* 类在 app.wxss 顶部 @import。 */
 .detail-page {
   min-height: 100vh;
-  padding: 32rpx 32rpx 48rpx;
-  padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
-  background: #f4efe6;
-  color: #241f19;
+  padding: 24rpx 40rpx 72rpx;
+  padding-bottom: calc(72rpx + env(safe-area-inset-bottom));
+  background: transparent;
+  color: var(--m4-ink);
 }
 
 .detail-content {
   animation: detailFadeUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* ---------- 加载骨架：只留细线块，不用卡片 ---------- */
 .detail-loading {
-  padding-top: 8rpx;
-}
-
-.loading-ticket,
-.loading-map {
-  border-radius: 32rpx;
-  background: #fffdf8;
-  box-shadow: 0 14rpx 34rpx rgba(77, 62, 38, 0.08);
-}
-
-.loading-ticket {
-  padding: 32rpx;
-}
-
-.loading-line,
-.loading-cell,
-.loading-map {
-  background: #ebe1d2;
-  opacity: 0.72;
+  padding-top: 40rpx;
 }
 
 .loading-line {
-  height: 24rpx;
-  border-radius: 12rpx;
-  margin-top: 18rpx;
+  height: 22rpx;
+  margin-top: 20rpx;
+  background: var(--m4-paper-deep);
 }
 
 .loading-line-title {
-  width: 72%;
-  height: 42rpx;
+  width: 70%;
+  height: 40rpx;
   margin-top: 0;
 }
 
 .loading-line-short {
-  width: 48%;
+  width: 46%;
 }
 
 .loading-grid {
   display: flex;
-  margin-top: 30rpx;
+  margin-top: 36rpx;
 }
 
 .loading-cell {
   flex: 1;
-  height: 92rpx;
-  border-radius: 22rpx;
+  height: 80rpx;
+  background: var(--m4-paper-deep);
 }
 
 .loading-cell + .loading-cell {
-  margin-left: 14rpx;
+  margin-left: 24rpx;
 }
 
 .loading-map {
-  height: 360rpx;
-  margin-top: 24rpx;
+  height: 340rpx;
+  margin-top: 28rpx;
+  background: var(--m4-paper-deep);
 }
 
+/* ---------- 记录信息区：B 骨架 ---------- */
 .detail-hero {
-  position: relative;
-  overflow: hidden;
-  border-radius: 34rpx;
-  background: #fffdf8;
-  box-shadow: 0 18rpx 42rpx rgba(77, 62, 38, 0.1);
+  padding-bottom: 8rpx;
 }
 
-.detail-hero::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 12rpx;
-  background: #626247;
-}
-
-.detail-hero-ribbon {
+.detail-ribbon {
   display: flex;
-  padding: 34rpx 30rpx 0;
-  color: #746b5f;
-  font-size: 22rpx;
-  line-height: 1.4;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 22rpx;
+  border-bottom: 1rpx solid var(--m4-line);
 }
 
-.detail-hero-ribbon view + view {
-  margin-left: 20rpx;
-  padding-left: 20rpx;
-  border-left: 1rpx solid rgba(126, 111, 89, 0.2);
-}
-
-.detail-hero-body {
-  padding: 22rpx 30rpx 32rpx;
-}
-
-.detail-hero-kicker,
-.panel-kicker,
-.progress-label {
-  color: #626247;
-  font-size: 22rpx;
-  line-height: 1.4;
-  font-weight: 600;
+.detail-ribbon-status {
+  color: var(--m4-sea);
 }
 
 .detail-title {
-  margin-top: 10rpx;
-  color: #241f19;
-  font-size: 44rpx;
-  line-height: 1.22;
-  font-weight: 700;
-}
-
-.detail-desc {
-  margin-top: 18rpx;
-  color: #3a332b;
-  font-size: 28rpx;
-  line-height: 1.72;
-}
-
-.detail-place-line {
-  display: flex;
-  align-items: flex-end;
-  margin-top: 28rpx;
-  padding-top: 22rpx;
-  border-top: 1rpx solid rgba(126, 111, 89, 0.16);
-}
-
-.detail-place-main {
-  flex: 1;
-  min-width: 0;
-  color: #241f19;
-  font-size: 30rpx;
-  line-height: 1.35;
-  font-weight: 600;
-}
-
-.detail-place-sub {
-  flex-shrink: 0;
-  margin-left: 18rpx;
-  color: #746b5f;
-  font-size: 22rpx;
-  line-height: 1.5;
-}
-
-.progress-panel {
   margin-top: 26rpx;
-  padding: 22rpx;
-  border-radius: 26rpx;
-  background: #f6efe4;
-  box-shadow: inset 0 0 0 1rpx rgba(126, 111, 89, 0.12);
+  word-break: break-word;
 }
 
-.progress-panel-head {
+.detail-title-l2 {
+  display: block;
+  padding-left: 68rpx;
+  color: var(--m4-sea);
+}
+
+.detail-date {
+  margin-top: 18rpx;
+}
+
+.detail-lede {
+  margin-top: 14rpx;
+  word-break: break-word;
+}
+
+.detail-progress {
+  margin-top: 34rpx;
+  padding-top: 22rpx;
+  border-top: 1rpx solid var(--m4-line);
+}
+
+.detail-progress-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  justify-content: space-between;
 }
 
-.progress-value {
-  margin-left: auto;
-  color: #3f402f;
-  font-size: 26rpx;
-  line-height: 1.4;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+.detail-progress-value {
+  font-family: var(--m4-serif);
+  font-size: 30rpx;
+  line-height: 1.3;
+  color: var(--m4-ink);
+  letter-spacing: 1rpx;
 }
 
 .progress-track {
-  height: 12rpx;
+  height: 2rpx;
   margin-top: 16rpx;
-  border-radius: 8rpx;
-  overflow: hidden;
-  background: rgba(126, 111, 89, 0.14);
+  background: var(--m4-line);
 }
 
 .progress-fill {
-  height: 100%;
-  border-radius: 8rpx;
-  background: #626247;
-  transition-property: transform, opacity;
-  transition-duration: 220ms;
+  height: 2rpx;
+  background: var(--m4-ink);
+  transition-property: width;
+  transition-duration: 240ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .detail-resume-btn {
-  margin-top: 24rpx;
   width: 100%;
+  box-sizing: border-box;
+  margin-top: 34rpx;
+  text-align: left;
 }
 
 .detail-stats {
   display: flex;
-  margin-top: 18rpx;
+  margin-top: 40rpx;
+  padding-top: 24rpx;
+  border-top: 1rpx solid var(--m4-line);
 }
 
 .detail-stat {
   flex: 1;
-  padding: 22rpx 14rpx;
-  border-radius: 24rpx;
-  background: #efe7da;
-  text-align: center;
+  min-width: 0;
 }
 
 .detail-stat + .detail-stat {
-  margin-left: 12rpx;
+  padding-left: 24rpx;
+  border-left: 1rpx solid var(--m4-line);
 }
 
 .detail-stat-value {
-  color: #241f19;
-  font-size: 30rpx;
-  line-height: 1.3;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-family: var(--m4-serif);
+  font-size: 40rpx;
+  line-height: 1.2;
+  color: var(--m4-ink);
+  word-break: break-word;
 }
 
 .detail-stat-label {
   margin-top: 8rpx;
-  color: #746b5f;
-  font-size: 21rpx;
-  line-height: 1.45;
+  font-size: 18rpx;
+  letter-spacing: 3rpx;
+  line-height: 1.4;
+  color: var(--m4-ink-3);
 }
 
-.route-panel,
-.mission-archive {
-  margin-top: 24rpx;
-  border-radius: 32rpx;
-  background: #fffdf8;
-  box-shadow: 0 14rpx 34rpx rgba(77, 62, 38, 0.08);
-  padding: 28rpx;
-}
-
-.panel-head {
+/* ---------- 区块头：编号 + serif 标题 + 细线 ---------- */
+.sec-head {
   display: flex;
   align-items: flex-start;
+  justify-content: space-between;
 }
 
-.panel-head > view:first-child {
+.sec-head-main {
   flex: 1;
   min-width: 0;
+  padding-right: 20rpx;
 }
 
-.panel-title {
-  margin-top: 6rpx;
-  color: #241f19;
-  font-size: 34rpx;
-  line-height: 1.25;
-  font-weight: 700;
+.sec-head-title {
+  margin-top: 10rpx;
 }
 
-.panel-side-label {
-  flex-shrink: 0;
-  margin-left: 18rpx;
-  padding: 8rpx 14rpx;
-  border-radius: 16rpx;
-  background: rgba(98, 98, 71, 0.1);
-  color: #626247;
-  font-size: 20rpx;
-  line-height: 1.4;
-}
-
+/* ---------- 01 路线回看 ---------- */
 .route-map-wrap {
-  margin-top: 22rpx;
-  border-radius: 28rpx;
+  height: 360rpx;
+  margin-top: 26rpx;
   overflow: hidden;
-  background: #efe7da;
+  border: 1rpx solid var(--m4-line);
+  background: var(--m4-paper-deep);
 }
 
 .route-map {
   display: block;
   width: 100%;
-  height: 372rpx;
+  height: 100%;
 }
 
 .route-timeline {
   display: flex;
-  margin-top: 20rpx;
-  border-top: 1rpx solid rgba(126, 111, 89, 0.16);
+  margin-top: 24rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid var(--m4-line);
 }
 
 .route-time-item {
   flex: 1;
-  padding-top: 18rpx;
+  min-width: 0;
 }
 
 .route-time-item + .route-time-item {
-  margin-left: 18rpx;
+  padding-left: 20rpx;
+  border-left: 1rpx solid var(--m4-line);
 }
 
 .route-time-label {
-  color: #9a9082;
-  font-size: 21rpx;
+  font-size: 18rpx;
+  letter-spacing: 3rpx;
   line-height: 1.4;
+  color: var(--m4-ink-3);
 }
 
 .route-time-value {
   margin-top: 8rpx;
-  color: #3a332b;
-  font-size: 24rpx;
+  font-family: var(--m4-serif);
+  font-size: 26rpx;
   line-height: 1.45;
-  font-weight: 600;
+  color: var(--m4-ink);
+  word-break: break-word;
 }
 
-.text-action {
+/* ---------- 02 任务回看：档案行 ---------- */
+.mission-archive-count {
   flex-shrink: 0;
-  padding: 10rpx 0 10rpx 24rpx;
-  color: #626247;
-  font-size: 24rpx;
-  line-height: 1.4;
-  font-weight: 600;
-}
-
-.text-action:active,
-.mission-row:active,
-.action-main:active,
-.action-delete:active {
-  transform: translateY(1rpx) scale(0.985);
-  opacity: 0.92;
-}
-
-.mission-archive-head {
-  padding-bottom: 18rpx;
-  border-bottom: 1rpx solid rgba(126, 111, 89, 0.16);
+  text-align: right;
 }
 
 .mission-stack {
-  margin-top: 4rpx;
+  margin-top: 28rpx;
 }
 
 .mission-item {
-  border-bottom: 1rpx solid rgba(126, 111, 89, 0.14);
+  border-bottom: 1rpx solid var(--m4-line-soft);
 }
 
 .mission-item:last-child {
@@ -346,74 +251,59 @@
 
 .mission-row {
   display: flex;
-  align-items: center;
-  padding: 24rpx 0;
-  transition-property: transform, opacity, background-color;
-  transition-duration: 180ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  align-items: baseline;
+  padding: 26rpx 0;
+  transition-property: background-color;
+  transition-duration: 160ms;
 }
 
 .mission-row-active {
-  background: rgba(98, 98, 71, 0.04);
+  background: var(--m4-paper-deep);
 }
 
-.mission-marker {
-  width: 44rpx;
-  height: 44rpx;
-  border-radius: 16rpx;
-  background: #efe7da;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.mission-index {
+  width: 56rpx;
   flex-shrink: 0;
-  box-shadow: inset 0 0 0 1rpx rgba(126, 111, 89, 0.14);
+  font-family: var(--m4-serif);
+  font-size: 24rpx;
+  line-height: 1.4;
+  letter-spacing: 1rpx;
+  color: var(--m4-ink-3);
 }
 
-.mission-marker-done {
-  background: rgba(98, 98, 71, 0.14);
-}
-
-.mission-marker-dot {
-  width: 14rpx;
-  height: 14rpx;
-  border-radius: 8rpx;
-  background: #626247;
-}
-
-.mission-marker-plus {
-  color: #626247;
-  font-size: 28rpx;
-  line-height: 1;
-  font-weight: 700;
+.mission-index-done {
+  color: var(--m4-sea);
 }
 
 .mission-row-copy {
   flex: 1;
   min-width: 0;
-  margin-left: 18rpx;
+  padding-right: 18rpx;
 }
 
 .mission-row-title {
-  color: #241f19;
-  font-size: 28rpx;
+  font-family: var(--m4-serif);
+  font-size: 30rpx;
   line-height: 1.55;
-  font-weight: 600;
+  color: var(--m4-ink);
+  word-break: break-word;
 }
 
 .mission-row-meta {
   margin-top: 6rpx;
-  color: #746b5f;
-  font-size: 22rpx;
+  font-size: 20rpx;
   line-height: 1.45;
+  color: var(--m4-ink-3);
 }
 
 .mission-row-action {
   flex-shrink: 0;
-  margin-left: 18rpx;
-  color: #626247;
-  font-size: 23rpx;
+  padding-bottom: 2rpx;
+  border-bottom: 1rpx solid var(--m4-ink-3);
+  font-size: 20rpx;
+  letter-spacing: 1rpx;
   line-height: 1.4;
-  font-weight: 600;
+  color: var(--m4-ink-2);
 }
 
 .mission-detail-shell {
@@ -421,29 +311,28 @@
   overflow: hidden;
   opacity: 0;
   pointer-events: none;
-  transform: translateY(-14rpx);
+  transform: translateY(-8rpx);
   transition-property: max-height, opacity, transform;
   transition-duration: 300ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   will-change: max-height, opacity, transform;
 }
 
+/* 展开态高度给足，长笔记 / 多图不会被裁切。 */
 .mission-detail-shell-open {
-  max-height: 5200rpx;
+  max-height: 16000rpx;
   opacity: 1;
   pointer-events: auto;
   transform: translateY(0);
 }
 
 .mission-detail {
-  margin: 0 0 24rpx 62rpx;
-  padding: 24rpx;
-  border-radius: 28rpx;
-  background: #faf4ea;
-  box-shadow: inset 0 0 0 1rpx rgba(126, 111, 89, 0.12);
-  transform: scale(0.985);
+  margin: 0 0 28rpx 56rpx;
+  padding: 4rpx 0 8rpx 24rpx;
+  border-left: 1rpx solid var(--m4-line);
+  transform: scale(0.99);
   transition-property: transform;
-  transition-duration: 300ms;
+  transition-duration: 280ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -453,103 +342,174 @@
 
 .mission-detail-stats {
   display: flex;
+  align-items: baseline;
 }
 
 .mission-detail-stat {
-  flex: 1;
-  padding: 18rpx 10rpx;
-  border-radius: 22rpx;
-  background: #fffdf8;
-  text-align: center;
+  display: flex;
+  align-items: baseline;
 }
 
 .mission-detail-stat + .mission-detail-stat {
-  margin-left: 12rpx;
+  margin-left: 28rpx;
 }
 
 .mission-detail-number {
-  color: #3f402f;
-  font-size: 30rpx;
-  line-height: 1.2;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-family: var(--m4-serif);
+  font-size: 28rpx;
+  line-height: 1.3;
+  color: var(--m4-ink);
 }
 
 .mission-detail-label {
-  margin-top: 8rpx;
-  color: #746b5f;
-  font-size: 20rpx;
-  line-height: 1.4;
+  margin-left: 6rpx;
+  font-size: 18rpx;
+  line-height: 1.3;
+  color: var(--m4-ink-3);
 }
 
-.note-paper {
+/* ---------- B3 记录卡：拍立得 + 双页纸 ---------- */
+.record-card {
+  margin-top: 26rpx;
+}
+
+.record-polaroid {
+  width: 84%;
+  margin: 0 auto;
+  padding: 16rpx 16rpx 0;
+  box-sizing: border-box;
+  background: #fff;
+  border-radius: 10rpx;
+  box-shadow: 0 10rpx 30rpx rgba(74, 58, 32, 0.13);
+  transform: rotate(-1deg);
+}
+
+.record-polaroid-img {
+  display: block;
+  width: 100%;
+  height: 380rpx;
+  border-radius: 4rpx;
+  background: var(--m4-paper-deep);
+}
+
+.record-polaroid-cap {
+  height: 74rpx;
+  line-height: 74rpx;
+  padding: 0 10rpx;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-align: center;
+  font-family: var(--m4-hand);
+  font-size: 22rpx;
+  letter-spacing: 0;
+  color: var(--m4-ink-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 没有照片时双页直接上移，不留空框 */
+.record-pages {
+  display: flex;
+  margin: 20rpx 6rpx 0;
+}
+
+.record-pages-raised {
+  margin-top: -12rpx;
+}
+
+.record-page {
+  flex: 1;
+  min-width: 0;
+  padding: 34rpx 26rpx 36rpx;
+  border-radius: 18rpx;
+  border: 1rpx solid var(--m4-line-soft);
+  box-shadow: 0 10rpx 30rpx rgba(74, 58, 32, 0.1);
+}
+
+.record-page-left {
+  background-color: var(--m4-paper);
+}
+
+.record-page-right {
+  margin-left: 14rpx;
+  transform: rotate(1.4deg);
+  background-color: var(--m4-paper-deep);
+}
+
+.record-page-kicker {
+  font-family: var(--m4-serif);
+  font-size: 21rpx;
+  line-height: 1.4;
+  letter-spacing: 2rpx;
+  color: var(--m4-ink-3);
+}
+
+.record-page-kicker-hand {
+  font-family: var(--m4-hand);
+  font-size: 23rpx;
+  color: var(--m4-sea);
+}
+
+.record-page-text {
   margin-top: 18rpx;
-  padding: 22rpx;
-  border-radius: 24rpx;
-  background: #fffdf8;
-}
-
-.note-title,
-.media-title {
-  color: #241f19;
-  font-size: 25rpx;
-  line-height: 1.4;
-  font-weight: 700;
-}
-
-.note-copy {
-  margin-top: 10rpx;
-  color: #3a332b;
   font-size: 26rpx;
-  line-height: 1.75;
+  line-height: 1.85;
+  color: var(--m4-ink);
+  word-break: break-word;
 }
 
-.companion-note {
-  margin-top: 20rpx;
-  padding-top: 18rpx;
-  border-top: 1rpx solid rgba(126, 111, 89, 0.14);
-}
-
+/* ---------- 素材 ---------- */
 .media-section {
-  margin-top: 24rpx;
+  margin-top: 30rpx;
+}
+
+.media-title {
+  letter-spacing: 4rpx;
 }
 
 .photo-grid {
   display: flex;
   flex-wrap: wrap;
-  margin: 10rpx -6rpx 0;
+  margin: 16rpx -6rpx 0;
 }
 
 .photo-tile {
-  width: 184rpx;
-  height: 184rpx;
+  width: 190rpx;
+  height: 190rpx;
   margin: 6rpx;
-  border-radius: 20rpx;
-  background: #efe7da;
+  box-sizing: border-box;
+  border-radius: 6rpx;
+  border: 1rpx solid #e6ddcd;
+  background: var(--m4-paper-deep);
 }
 
 .video-list {
-  margin-top: 12rpx;
+  margin-top: 16rpx;
 }
 
 .video-tile {
   display: block;
   width: 100%;
   height: 330rpx;
-  margin-top: 14rpx;
-  border-radius: 22rpx;
+  margin-top: 16rpx;
+  border-radius: 6rpx;
   overflow: hidden;
-  background: #efe7da;
+  background: var(--m4-paper-deep);
+}
+
+.video-tile:first-child {
+  margin-top: 0;
 }
 
 .audio-list {
-  margin-top: 12rpx;
+  margin-top: 16rpx;
 }
 
 .audio-tile {
-  padding: 18rpx;
-  border-radius: 22rpx;
-  background: #fffdf8;
+  padding: 18rpx 20rpx;
+  border-radius: 6rpx;
+  border: 1rpx solid #e6ddcd;
+  background: var(--m4-paper);
 }
 
 .audio-tile + .audio-tile {
@@ -557,153 +517,155 @@
 }
 
 .audio-title {
-  margin-bottom: 12rpx;
-  color: #3a332b;
+  margin-bottom: 10rpx;
+  font-family: var(--m4-serif);
   font-size: 24rpx;
   line-height: 1.4;
-  font-weight: 600;
+  color: var(--m4-ink);
 }
 
 .detail-empty-inline {
-  margin-top: 12rpx;
-  padding: 20rpx 22rpx;
-  border-radius: 20rpx;
-  background: #fffdf8;
-  color: #746b5f;
-  font-size: 24rpx;
-  line-height: 1.6;
+  margin-top: 14rpx;
+  font-size: 22rpx;
+  line-height: 1.7;
+  color: var(--m4-ink-3);
 }
 
+/* ---------- 打卡卡片 ---------- */
 .mission-card-preview {
-  margin-top: 26rpx;
-  padding-top: 22rpx;
-  border-top: 1rpx solid rgba(126, 111, 89, 0.16);
+  margin-top: 32rpx;
+  padding-top: 24rpx;
+  border-top: 1rpx solid var(--m4-line);
 }
 
 .mission-card-preview-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
 }
 
-.mission-card-preview-head > view:first-child {
+.mission-card-preview-copy {
   flex: 1;
   min-width: 0;
+  padding-right: 20rpx;
 }
 
 .mission-card-hint {
-  margin-top: 6rpx;
-  color: #746b5f;
-  font-size: 22rpx;
-  line-height: 1.45;
+  margin-top: 8rpx;
+  font-size: 21rpx;
+  line-height: 1.6;
+  color: var(--m4-ink-3);
 }
 
 .mission-card-generate {
-  width: 128rpx;
-  min-height: 68rpx;
-  margin-left: 16rpx;
-  padding: 14rpx 18rpx;
-  border-radius: 22rpx;
-  font-size: 24rpx;
+  flex-shrink: 0;
+  min-width: 132rpx;
+  min-height: 64rpx;
+  padding: 12rpx 22rpx;
+  border-radius: 2rpx;
+  border: 1rpx solid var(--m4-ink);
+  background: transparent;
+  box-shadow: none;
+  color: var(--m4-ink);
+  font-size: 22rpx;
+  letter-spacing: 2rpx;
+}
+
+.mission-card-generate[disabled] {
+  border-color: var(--m4-line);
+  background: transparent;
+  color: var(--m4-ink-3);
 }
 
 .card-rendering {
-  min-height: 220rpx;
-  margin-top: 14rpx;
-  border-radius: 24rpx;
-  background: #fffdf8;
-  color: #746b5f;
-  font-size: 25rpx;
-  line-height: 1.6;
+  min-height: 200rpx;
+  margin-top: 16rpx;
+  padding: 32rpx 20rpx;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  border: 1rpx dashed var(--m4-line-post);
+  border-radius: 6rpx;
+  font-size: 22rpx;
+  line-height: 1.7;
+  color: var(--m4-ink-3);
+  text-align: center;
 }
 
 .card-rendering-line {
-  width: 190rpx;
-  height: 10rpx;
+  width: 180rpx;
+  height: 2rpx;
   margin-bottom: 18rpx;
-  border-radius: 8rpx;
-  background: #626247;
+  background: var(--m4-sea);
   animation: cardPulse 1.4s ease-in-out infinite;
 }
 
 .mission-card-preview-image {
-  width: 100%;
   display: block;
-  margin-top: 14rpx;
-  border-radius: 24rpx;
-  box-shadow: 0 10rpx 24rpx rgba(77, 62, 38, 0.1);
+  width: 100%;
+  margin-top: 16rpx;
+  border-radius: 6rpx;
+  border: 1rpx solid #e6ddcd;
 }
 
 .detail-empty-card {
-  min-height: 120rpx;
+  min-height: 100rpx;
   display: flex;
   align-items: center;
 }
 
-.detail-empty-panel {
-  padding: 54rpx 34rpx;
-  border-radius: 32rpx;
-  background: #fffdf8;
-  text-align: center;
-  box-shadow: 0 14rpx 34rpx rgba(77, 62, 38, 0.08);
-}
-
+/* ---------- 空状态 ---------- */
 .detail-empty-page {
-  margin-top: 120rpx;
+  padding: 96rpx 24rpx;
 }
 
 .detail-empty-title {
-  color: #241f19;
-  font-size: 32rpx;
-  line-height: 1.35;
-  font-weight: 700;
+  font-family: var(--m4-serif);
+  font-size: 34rpx;
+  line-height: 1.4;
+  color: var(--m4-ink);
 }
 
 .detail-empty-copy {
-  margin-top: 14rpx;
-  color: #746b5f;
-  font-size: 26rpx;
-  line-height: 1.7;
+  margin-top: 12rpx;
+  font-size: 23rpx;
+  line-height: 1.8;
+  color: var(--m4-ink-3);
 }
 
+/* ---------- 底部行动：一个黑底主行动 + 一个文字次行动 ---------- */
 .detail-action-bar {
-  display: flex;
+  margin-top: 56rpx;
+}
+
+.detail-action-main {
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+}
+
+.detail-delete-btn {
+  width: 100%;
+  min-height: 76rpx;
   margin-top: 24rpx;
-  padding: 4rpx 0 0;
+  padding: 18rpx;
+  border: 0;
+  border-radius: 2rpx;
   background: transparent;
+  box-shadow: none;
+  color: var(--m4-seal);
+  font-size: 23rpx;
+  letter-spacing: 2rpx;
 }
 
-.action-main,
-.action-delete {
-  flex: 1;
-  min-height: 84rpx;
-  border-radius: 24rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  transition-property: transform, opacity;
-  transition-duration: 180ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+.detail-delete-btn[disabled] {
+  background: transparent;
+  color: var(--m4-ink-3);
 }
 
-.action-main + .action-delete {
-  margin-left: 24rpx;
-}
-
-.danger-action-btn {
-  background: #f5e2dc;
-  color: #a55449;
-  box-shadow: inset 0 0 0 1rpx rgba(165, 84, 73, 0.22);
-  font-size: 28rpx;
-  font-weight: 600;
-  line-height: 1.2;
-  padding: 22rpx 24rpx;
-}
-
+/* ---------- 打卡卡片大图弹层 ---------- */
 .mission-card-modal-mask {
   position: fixed;
   top: 0;
@@ -716,12 +678,40 @@
   justify-content: center;
   padding: 36rpx;
   box-sizing: border-box;
-  background: rgba(36, 31, 25, 0.58);
+  background: rgba(23, 19, 16, 0.58);
 }
 
 .mission-card-modal-sheet {
   width: 100%;
   max-width: 680rpx;
+}
+
+.mission-card-modal-panel {
+  max-height: 980rpx;
+  padding: 24rpx;
+  box-sizing: border-box;
+  background: var(--m4-paper);
+  border: 1rpx solid #e6ddcd;
+  border-radius: 6rpx;
+}
+
+.mission-card-modal-title {
+  font-family: var(--m4-serif);
+  font-size: 28rpx;
+  line-height: 1.4;
+  color: var(--m4-ink);
+  margin-bottom: 18rpx;
+}
+
+.mission-card-modal-scroll {
+  max-height: 820rpx;
+  min-height: 320rpx;
+}
+
+.mission-card-modal-image {
+  display: block;
+  width: 100%;
+  border-radius: 2rpx;
 }
 
 .modal-actions {
@@ -731,39 +721,25 @@
 
 .modal-action {
   flex: 1;
+  min-height: 84rpx;
+  border-radius: 2rpx;
+  font-size: 26rpx;
+  letter-spacing: 2rpx;
 }
 
 .modal-action + .modal-action {
-  margin-left: 14rpx;
+  margin-left: 16rpx;
 }
 
-.mission-card-modal-panel {
-  max-height: 980rpx;
-  border-radius: 34rpx;
-  background: #fffdf8;
-  padding: 24rpx;
-  box-shadow: 0 22rpx 62rpx rgba(36, 31, 25, 0.24);
-  box-sizing: border-box;
+.modal-action-close {
+  background: transparent;
+  color: var(--m4-paper);
+  border: 1rpx solid rgba(255, 253, 248, 0.5);
 }
 
-.mission-card-modal-title {
-  color: #241f19;
-  font-size: 28rpx;
-  line-height: 1.4;
-  font-weight: 700;
-  margin-bottom: 18rpx;
-}
-
-.mission-card-modal-scroll {
-  max-height: 820rpx;
-  min-height: 360rpx;
-}
-
-.mission-card-modal-image {
-  width: 100%;
-  display: block;
-  border-radius: 26rpx;
-  overflow: hidden;
+.modal-action-save {
+  background: var(--m4-ink);
+  color: var(--m4-paper);
 }
 
 @keyframes detailFadeUp {
@@ -780,11 +756,195 @@
 @keyframes cardPulse {
   0%,
   100% {
-    opacity: 0.45;
+    opacity: 0.35;
     transform: scaleX(0.72);
   }
   50% {
     opacity: 1;
     transform: scaleX(1);
   }
+}
+
+/* ============================================================
+   手账质感（2026-11-20）：页眉手写体 / 日期小邮戳 / 缝线 /
+   拍立得照片与轨迹框 / 打卡卡片垫纸 + 胶带 / 空态虚线便签
+   只追加视觉，不改任何绑定、组件入参与尺寸契约。
+   ============================================================ */
+
+/* ---------- 页眉：主题标题改手写体（不放大），地点降为衬线副行 ---------- */
+.detail-title {
+  font-family: var(--m4-hand);
+  font-size: 54rpx;
+  line-height: 1.36;
+  letter-spacing: 2rpx;
+}
+
+.detail-title-l2 {
+  font-family: var(--m4-serif);
+  font-size: 40rpx;
+  line-height: 1.5;
+  letter-spacing: 1rpx;
+}
+
+/* 日期做成一枚压在页眉上的小邮戳 */
+.detail-date {
+  display: inline-block;
+  padding: 6rpx 16rpx 4rpx;
+  border: 1rpx dashed rgba(176, 87, 74, 0.46);
+  border-radius: 3rpx;
+  color: rgba(165, 84, 73, 0.82);
+  letter-spacing: 2rpx;
+  transform: rotate(-1.6deg);
+}
+
+/* 页眉下沿从硬线改成缝线 */
+.detail-ribbon {
+  border-bottom: 2rpx dashed rgba(201, 183, 149, 0.66);
+}
+
+/* ---------- 轨迹：白边纸框，像贴上去的一张地图 ---------- */
+.route-map-wrap {
+  height: 384rpx;
+  padding: 12rpx;
+  box-sizing: border-box;
+  border: 1rpx solid rgba(201, 183, 149, 0.55);
+  background-color: var(--m4-paper);
+  background-image: var(--j-paper-card);
+  background-size: 320rpx 320rpx;
+  box-shadow:
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.85),
+    0 2rpx 5rpx rgba(36, 31, 25, 0.06),
+    0 12rpx 24rpx rgba(74, 58, 32, 0.1);
+}
+
+/* ---------- 照片：白边拍立得，手贴的轻微歪斜 ---------- */
+.photo-tile {
+  border: 8rpx solid #fffdf8;
+  border-radius: 2rpx;
+  box-shadow:
+    0 2rpx 5rpx rgba(36, 31, 25, 0.1),
+    0 8rpx 18rpx rgba(74, 58, 32, 0.08);
+}
+
+.photo-tile:nth-child(2n) {
+  transform: rotate(1.1deg);
+}
+
+.photo-tile:nth-child(3n) {
+  transform: rotate(-0.9deg);
+}
+
+/* B3 记录卡的拍立得：顶部压一条和纸胶带 */
+.record-polaroid {
+  position: relative;
+}
+
+.record-polaroid::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -16rpx;
+  width: 124rpx;
+  height: 34rpx;
+  margin-left: -62rpx;
+  background-color: rgba(232, 213, 172, 0.82);
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.32) 0,
+    rgba(255, 255, 255, 0.32) 2rpx,
+    rgba(255, 255, 255, 0) 2rpx,
+    rgba(255, 255, 255, 0) 9rpx
+  );
+  box-shadow: 0 2rpx 5rpx rgba(80, 62, 36, 0.12);
+  transform: rotate(-2.6deg);
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* ---------- 打卡卡片：页面层给它垫纸（白边 + 落影）并压一条胶带 ---------- */
+.mission-card-preview {
+  position: relative;
+  border-top: 2rpx dashed rgba(201, 183, 149, 0.62);
+}
+
+.mission-card-preview::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -18rpx;
+  width: 120rpx;
+  height: 32rpx;
+  margin-left: -60rpx;
+  background-color: rgba(232, 213, 172, 0.82);
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.32) 0,
+    rgba(255, 255, 255, 0.32) 2rpx,
+    rgba(255, 255, 255, 0) 2rpx,
+    rgba(255, 255, 255, 0) 9rpx
+  );
+  box-shadow: 0 2rpx 5rpx rgba(80, 62, 36, 0.12);
+  transform: rotate(2.2deg);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.mission-card-preview-image {
+  border: 0;
+  border-radius: 2rpx;
+  box-shadow:
+    0 0 0 10rpx #fffdf8,
+    0 0 0 11rpx rgba(201, 183, 149, 0.5),
+    0 10rpx 22rpx rgba(74, 58, 32, 0.14);
+}
+
+/* ---------- 空态：一张压了和纸胶带的虚线便签 ---------- */
+.detail-empty-page.j-empty {
+  margin-top: 32rpx;
+  padding: 88rpx 40rpx 84rpx;
+  border-radius: 4rpx;
+  background-color: rgba(250, 244, 234, 0.86);
+  background-image: var(--j-paper-note);
+  background-size: 320rpx 320rpx;
+  background-repeat: repeat;
+}
+
+.detail-empty-page .detail-empty-title {
+  font-family: var(--m4-hand);
+  font-size: 32rpx;
+  font-weight: 400;
+}
+
+.detail-empty-page .detail-empty-copy {
+  margin-top: 14rpx;
+}
+
+.detail-empty-tape {
+  left: 50%;
+  top: -18rpx;
+  margin-left: -76rpx;
+  transform: rotate(-2.4deg);
+}
+
+/* 海风贴纸：B3 拍立得邮票 + 空态小图 */
+.record-polaroid {
+  position: relative;
+}
+.record-polaroid-stamp {
+  position: absolute;
+  top: 8rpx;
+  right: 8rpx;
+  width: 60rpx;
+  height: 60rpx;
+  opacity: 0.9;
+  transform: rotate(5deg);
+  pointer-events: none;
+  z-index: 2;
+}
+.detail-empty-illu {
+  display: block;
+  width: 124rpx;
+  height: 124rpx;
+  margin: 0 auto 16rpx;
+  opacity: 0.55;
 }

@@ -1,0 +1,52 @@
+<view
+  wx:if="{{walk}}"
+  class="history-record j-paper j-lift"
+  hover-class="history-record-press"
+  hover-stay-time="80"
+  bindtap="openDetail"
+>
+  <view class="j-hole history-record-hole history-record-hole-top"></view>
+  <view class="j-hole history-record-hole history-record-hole-bottom"></view>
+  <view class="history-record-head">
+    <view class="history-record-head-copy">
+      <view class="history-record-title">{{walk.themeTitle || '一次漫步'}}</view>
+      <view class="history-record-meta">
+        <text>{{walk.recordType === 'team' ? '同行' : (walk.recordType === 'dongao' ? '东澳岛' : '单人')}}</text>
+        <text class="history-record-dot">·</text>
+        <text>{{walk.createdAtLabel || ''}}</text>
+        <text class="history-record-dot">·</text>
+        <text>{{walk.locationName || '未知地点'}}</text>
+      </view>
+      <view class="history-record-meta">
+        <text wx:if="{{walk.recordType === 'team'}}">{{walk.teamStats.memberCount || 0}} 人</text>
+        <text wx:else>{{walk.routeStats.distanceLabel || '0 m'}}</text>
+        <text class="history-record-dot">·</text>
+        <text>{{walk.routeStats.durationLabel || '0秒'}}</text>
+      </view>
+    </view>
+    <view class="history-record-pill {{walk.albumStatusKey === 'active' ? 'history-record-pill-on' : ''}}">{{walk.albumStatusLabel || (walk.albumStatusKey === 'active' ? '进行中' : (walk.albumStatusKey === 'pending' ? '待出发' : '已完成'))}}</view>
+  </view>
+
+  <view wx:if="{{walk.coverImage && !coverFailed}}" class="history-record-polaroid">
+    <image
+      class="history-record-polaroid-img"
+      src="{{walk.coverImage}}"
+      mode="aspectFill"
+      lazy-load="true"
+      binderror="handleCoverError"
+    />
+    <image class="history-record-pola-stamp" src="/assets/stickers/stamp.png" mode="aspectFit"></image>
+    <view class="history-record-polaroid-cap">{{shortDate && shortSpot ? shortDate + '　' + shortSpot : (shortDate || shortSpot)}}</view>
+  </view>
+
+  <view class="history-record-pages {{walk.coverImage && !coverFailed ? 'history-record-pages-raised' : ''}}">
+    <view class="history-record-page history-record-page-left">
+      <view class="history-record-kicker">今天留下的字</view>
+      <view class="history-record-text">{{walk.noteText || '这次漫步没有留下文字。'}}</view>
+    </view>
+    <view wx:if="{{companionNote}}" class="history-record-page history-record-page-right">
+      <view class="history-record-kicker history-record-kicker-hand">小猫66</view>
+      <view class="history-record-text">{{companionNote}}</view>
+    </view>
+  </view>
+</view>
