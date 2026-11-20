@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 200 200">
+  <path d="M92 160 C96 122 98 90 104 60" fill="none" stroke="#fffdf8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M104 60 C78 42 52 50 36 74" fill="none" stroke="#fffdf8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M104 60 C94 34 66 28 46 42" fill="none" stroke="#fffdf8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M104 60 C110 30 138 24 160 40" fill="none" stroke="#fffdf8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M104 60 C126 38 154 44 170 64" fill="none" stroke="#fffdf8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M104 60 C124 78 152 80 172 96" fill="none" stroke="#fffdf8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M48 162 Q100 150 152 162" fill="none" stroke="#fffdf8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M92 160 C96 122 98 90 104 60" fill="none" stroke="#3f382e" stroke-opacity="0.88" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M104 60 C78 42 52 50 36 74" fill="none" stroke="#3f382e" stroke-opacity="0.88" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M104 60 C94 34 66 28 46 42" fill="none" stroke="#3f382e" stroke-opacity="0.88" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M104 60 C110 30 138 24 160 40" fill="none" stroke="#3f382e" stroke-opacity="0.88" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M104 60 C126 38 154 44 170 64" fill="none" stroke="#3f382e" stroke-opacity="0.88" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M104 60 C124 78 152 80 172 96" fill="none" stroke="#3f382e" stroke-opacity="0.88" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M48 162 Q100 150 152 162" fill="none" stroke="#3f382e" stroke-opacity="0.88" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

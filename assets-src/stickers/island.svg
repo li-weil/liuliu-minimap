@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 200 200">
+  <path d="M26 148 C56 98 86 120 108 98 C132 74 158 110 176 148 Z" fill="#fffdf8" stroke="#fffdf8" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M26 148 C56 98 86 120 108 98 C132 74 158 110 176 148 Z" fill="none" stroke="#fffdf8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M18 166 Q58 154 100 166 Q142 178 184 164" fill="none" stroke="#fffdf8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M64 118 Q74 108 84 118" fill="none" stroke="#fffdf8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M136 128 Q146 116 158 128" fill="none" stroke="#fffdf8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M26 148 C56 98 86 120 108 98 C132 74 158 110 176 148 Z" fill="#2f6f6a" fill-opacity="0.12" stroke="none"/>
+  <path d="M26 148 C56 98 86 120 108 98 C132 74 158 110 176 148 Z" fill="none" stroke="#3f382e" stroke-opacity="0.88" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M18 166 Q58 154 100 166 Q142 178 184 164" fill="none" stroke="#3f382e" stroke-opacity="0.88" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M64 118 Q74 108 84 118" fill="none" stroke="#3f382e" stroke-opacity="0.88" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M136 128 Q146 116 158 128" fill="none" stroke="#3f382e" stroke-opacity="0.88" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

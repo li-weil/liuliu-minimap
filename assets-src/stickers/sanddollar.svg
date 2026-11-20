@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 200 200">
+  <path d="M100 100 m-58 0 a58 58 0 1 0 116 0 a58 58 0 1 0 -116 0" fill="#fffdf8" stroke="#fffdf8" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M100 100 m-58 0 a58 58 0 1 0 116 0 a58 58 0 1 0 -116 0" fill="none" stroke="#fffdf8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M100.0 74.0 Q106.8 90.1 100.0 96.0" fill="none" stroke="#fffdf8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M124.7 92.0 Q111.5 103.4 103.8 98.8" fill="none" stroke="#fffdf8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M115.3 121.0 Q100.3 112.0 102.4 103.2" fill="none" stroke="#fffdf8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M84.7 121.0 Q88.7 104.0 97.6 103.2" fill="none" stroke="#fffdf8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M75.3 92.0 Q92.7 90.5 96.2 98.8" fill="none" stroke="#fffdf8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="100" cy="100" r="10" fill="#fffdf8" stroke="#fffdf8" stroke-width="10"/>
+  <path d="M100 100 m-58 0 a58 58 0 1 0 116 0 a58 58 0 1 0 -116 0" fill="#b99a6b" fill-opacity="0.1" stroke="none"/>
+  <path d="M100 100 m-58 0 a58 58 0 1 0 116 0 a58 58 0 1 0 -116 0" fill="none" stroke="#3f382e" stroke-opacity="0.88" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M100.0 74.0 Q106.8 90.1 100.0 96.0" fill="none" stroke="#3f382e" stroke-opacity="0.88" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M124.7 92.0 Q111.5 103.4 103.8 98.8" fill="none" stroke="#3f382e" stroke-opacity="0.88" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M115.3 121.0 Q100.3 112.0 102.4 103.2" fill="none" stroke="#3f382e" stroke-opacity="0.88" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M84.7 121.0 Q88.7 104.0 97.6 103.2" fill="none" stroke="#3f382e" stroke-opacity="0.88" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M75.3 92.0 Q92.7 90.5 96.2 98.8" fill="none" stroke="#3f382e" stroke-opacity="0.88" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="100" cy="100" r="4" fill="#3f382e" fill-opacity="0.82"/>
+</svg>
