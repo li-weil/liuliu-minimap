@@ -141,7 +141,8 @@
 
 - 双入口共用同一个面板组件：`entry="tab"` 是内联卡片（无遮罩、无关闭），`entry="mission"` 是固定遮罩 + 76vh 底部面板；消息区 / 输入区只有一份 `<template>`，不要写两套。
 - 网络只走 `services/chat.js` → `services/api.js` 的 `dongaoChat`（仅云开发分支）；组件里不要直接 `wx.cloud.callFunction`。
-- 回复是纯文本、≤80 字；`confidence` 与画像 `signal` 由云函数 `kb.js` 规则产出，不要让模型自由给 JSON。
+- 回复是纯文本，长度按入口：tab 内联 ≤160 字（1–3 句短句），记录页浮层 ≤80 字；唯一真相源是 `kb.js` 的 `resolveReplyLimit(entry)`，不要在组件里另写一套。
+- IP 口径：可以自称「遛遛」、用温暖短句，但不写「陪你」「你的朋友」「陪伴 / 陪聊」，不演角色、不用 emoji / 列表；`confidence` 与画像 `signal` 由云函数 `kb.js` 规则产出，不要让模型自由给 JSON。
 - 失败要回滚未答上的提问、把文本放回输入框并提示「岛上信号有点弱，再试一次」；限流提示不许出现错误码；按钮尺寸在 sending / disabled 之间不能跳。
 - 底部固定「回复由 AI 生成，仅供参考」（类目硬要求）；文案不写陪聊 / 陪伴，避免「拟人化互动」类目。
 - 会话只存本地 `dongao_chat_v1`（最近 30 条，上行 ≤8 条）；画像写回走 `utils/dongao-chat.applyReplySignal` → `utils/dongao-profile.applyChatSignal`，不改客群。
@@ -161,11 +162,12 @@
 - 页面固定 5 块、顺序不变：身份 → 我的画像 → 我的卡册 → 设置 → 关于。不要加第 6 块，也不要在本页再造 AI 对话入口（对话在 tab「问问遛遛」和记录页浮层）。
 - 身份块的登录 / 恢复登录 / 注册 / 修改资料 / 退出 / 隐私授权逻辑逐行保留，只换外层容器；登录、退出、恢复登录的文案必须谨慎，不要误导用户。
 - 画像只读 `utils/dongao-profile.buildProfileView` 的产物（摘要、4 条条形、更新时间、可删除的对话偏好 chips）；chips 删除走 `removeNeed` → `writeProfile`，问卷写回必须带旧 profile（保留对话 `signals / signalCount`），不改客群。
+- 画像本地缓存 `dongao_profile_v1` + 云端 `userProfiles`（云函数 `userProfile`，按 openid 一份、7 天有效）：本地优先，本地没有时从云端恢复；问卷写回 / 重测 / chips 删除都要同步云端（同步失败不影响本地）。服务端 `dongaoGenerate` / `dongaoChat` 在客户端没带画像时按 openid 读一次云端，别在客户端硬塞默认值。
 - 页面**不许**直接读写 `dongao_profile_v1` / `dongao_chat_v1` 字面量：画像走 `utils/dongao-profile`（`readProfile / writeProfile / clearProfile`），对话清空走 `utils/dongao-chat` 的 `clearChatHistory`。
-- 「清除本地数据」必须 `wx.showModal` 二次确认（title「清除本地数据」，`confirmText`「清除」、`confirmColor` `#a55449`），只清本机 `dongao_profile_v1` + `dongao_chat_v1`；文案写明「会清掉本机画像与对话记录，清除后重新进小程序要重新回答 4 题。账号资料与历史足迹不会删除。」；不能顺手删账号资料、云端记录、成就或同行数据。
+- 「清除本地数据」必须 `wx.showModal` 二次确认（title「清除本地数据」，`confirmText`「清除」、`confirmColor` `#a55449`），清本机 `dongao_profile_v1` + `dongao_chat_v1`，并调用 `userProfile` 的 `clear` 同步清云端画像（否则下次启动又会被恢复回来）；文案写明「会清掉本机与云端的画像、本机对话记录，清除后重新进小程序要重新做一次小测。账号资料与历史足迹不会删除。」；不能顺手删账号资料、云端记录、成就或同行数据。
 - 成就没有独立列表页入口：卡册只保留「已解锁 N 项成就」数字（登录且拉取成功、`achievementLoaded` 为真才显示，失败/未登录隐藏，不显示 0）和 ghost 级「打开历史足迹」（`wx.switchTab`）。N 的口径以 `listMyAchievements()` 的 `summary.unlockedCount` 为准（`totalCount > 0` 时）；拿不到 summary 或 `totalCount` 为 0 才数 `unlocked === true`，连该字段都没有才按条目总数（`countUnlockedAchievements`）。`pages/history/*` 本轮零改动，成就列表与详情仍从历史足迹页进（已接受偏差）。
 - 关于块：版本号空则「开发版」；备案信息行仅在 `utils/config.js` 的 `dongaoBeianNumber` 非空时渲染，**不许写死 / 编造备案号与客服电话**；客服用 `<button open-type="contact">`。
-- 问卷复用 `components/questionnaire` 覆盖层；`answers` 为空（稍后再说 / 全跳过）视作取消，不写画像。
+- 问卷复用 `components/questionnaire` 覆盖层：5 道题（前 4 道计分，第 5 道「从哪儿知道东澳岛的」只采集渠道、不参与评分、不留默认值）；`answers` 为空（稍后再说 / 全跳过）视作取消——写 `deferProfile` 的 `deferredAt`，不写默认答案，7 天内不再追问（`shouldAskProfile`）。
 - 禁用词：陪聊 / 陪伴 / AI 伴侣；视觉只用现有暖米底色板，无 emoji / 渐变 / 新图标；长昵称与成就文案要截断，状态切换不能造成布局大跳动。
 
 ### 同行相关页面
