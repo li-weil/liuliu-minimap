@@ -117,11 +117,11 @@
     <view wx:else class="pf-empty j-empty">
       <image class="pf-empty-illu" src="/assets/stickers/compass.png" mode="aspectFit"></image>
       <view class="pf-empty-title">还没有你的画像</view>
-      <view class="pf-empty-copy">答 4 道小题，推荐更准</view>
-      <button class="m4-cta pf-cta-btn" bindtap="handleOpenQuestionnaire">做个 4 题小测</button>
+      <view class="pf-empty-copy">答几道小题，推荐更准</view>
+      <button class="m4-cta pf-cta-btn" bindtap="handleOpenQuestionnaire">做个小测</button>
     </view>
 
-    <view class="pf-footnote">画像只存在本机，清除后需要重新回答。</view>
+    <view class="pf-footnote">画像会同步到你的账号，换手机也能接着用；清除后需要重新回答。</view>
   </view>
 
   <!-- 3. 我的卡册：成就只以数字呈现，入口统一走历史足迹。 -->
@@ -182,7 +182,7 @@
       <view class="pf-row">
         <view class="pf-row-main">
           <view class="pf-row-title">清除本地数据</view>
-          <view class="pf-row-hint">只清本机画像与对话记录</view>
+          <view class="pf-row-hint">清掉本机与云端的画像、本机对话记录</view>
         </view>
         <button class="m4-ghost pf-row-btn pf-danger" bindtap="handleClearLocalData" loading="{{clearingLocalData}}" disabled="{{clearingLocalData}}">清除</button>
       </view>

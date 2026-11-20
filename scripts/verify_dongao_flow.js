@@ -1,5 +1,5 @@
 // 东澳岛页（M1）流程自检：不依赖微信开发者工具，用 wx / 云服务桩驱动页面逻辑。
-// 覆盖：首访问卷 → 画像落库 → 大按钮定位 → 推荐排序 → 生成卡片 → 定位失败 / 岛外预览 / 左右滑。
+// 覆盖：首访问卷 → 画像落库 → 大按钮定位 → 推荐排序 → 生成卡片 → 定位失败 / 岛外预览 / 左右滑 / 稍后再说。
 // 说明：只验证状态机与数据接线，真机渲染、地图与真实定位仍需真机回归。
 const assert = require('assert');
 const fs = require('fs');
@@ -100,13 +100,19 @@ function createPage() {
   return page;
 }
 
+// 问卷品牌头的头像必须是真实存在的素材（组件里直接引用，缺文件就是线上裂图）。
+const questionnaireWxml = fs.readFileSync(path.join(ROOT, 'miniprogram/components/questionnaire/questionnaire.wxml'), 'utf8');
+const brandAvatar = /class="q-brand-avatar" src="([^"]+)"/.exec(questionnaireWxml);
+assert.ok(brandAvatar, '问卷品牌头缺少 q-brand-avatar');
+assert.ok(fs.existsSync(path.join(ROOT, 'miniprogram', brandAvatar[1])), '问卷头像素材缺失：' + brandAvatar[1]);
+
 async function run() {
   // 1) 首访：没有画像 → 出问卷，主行动还没出来
   let page = createPage();
   page.onLoad();
   assert.strictEqual(page.data.showQuestionnaire, true, '首次进入应出问卷');
   assert.strictEqual(page.data.phase, 'needProfile', '问卷期间 phase 应为 needProfile');
-  assert.strictEqual(page.data.questions.length, 4, '应有 4 道题');
+  assert.strictEqual(page.data.questions.length, 5, '应有 5 道题（4 道计分 + 1 道渠道采集）');
 
   // 2) 答完问卷 → 画像落库 + 回到 ready
   const answered = { companion: 1, goal: 0, energy: 1, duration: 1 };
@@ -183,9 +189,27 @@ async function run() {
   assert.strictEqual(page.data.showQuestionnaire, true, '重测画像应重新出问卷');
   assert.strictEqual(page.data.phase, 'needProfile');
 
+  // 11) 「稍后再说」不写默认答案：只记 deferredAt，刷新后 7 天内不再弹
+  delete storage.dongao_profile_v1;
+  const deferredPage = createPage();
+  deferredPage.onLoad();
+  assert.strictEqual(deferredPage.data.showQuestionnaire, true, '没有画像仍应出问卷');
+  deferredPage.onQuestionnaireFinish({
+    detail: { answers: {}, skipped: ['companion', 'goal', 'energy', 'duration', 'source'] },
+  });
+  assert.strictEqual(deferredPage.data.showQuestionnaire, false, '取消后应关掉问卷');
+  assert.strictEqual(deferredPage.data.phase, 'ready', '取消后回到 ready，不挡主流程');
+  const deferredProfile = storage.dongao_profile_v1;
+  assert.ok(deferredProfile && deferredProfile.deferredAt > 0, '应记下 deferredAt');
+  assert.strictEqual(deferredProfile.answeredAt, 0, '取消不能写成"已答过题"');
+  assert.strictEqual(deferredProfile.primary, 'general', '取消不能被默认选项贴成情侣画像');
+  const reloadPage = createPage();
+  reloadPage.onLoad();
+  assert.strictEqual(reloadPage.data.showQuestionnaire, false, '跳过后的 7 天内不再弹问卷');
+
   // 清理：页面里有 30s 推荐轮询与卡片动效定时器，不清理会让 node 挂住。
   createdPages.forEach((item) => { if (typeof item.onUnload === 'function') item.onUnload(); });
-  console.log('dongao page flow verification passed (10 groups).');
+  console.log('dongao page flow verification passed (11 groups).');
   process.exit(0);
 }
 

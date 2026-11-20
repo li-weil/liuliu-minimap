@@ -11,6 +11,7 @@ const {
 const { dongaoBeianNumber } = require('../../utils/config');
 const profileLib = require('../../utils/dongao-profile');
 const chatLib = require('../../utils/dongao-chat');
+const { clearProfileToCloud, fetchProfileFromCloud, saveProfileToCloud } = require('../../services/profile');
 const { listMyAchievements } = require('../../services/achievement');
 
 // 定位权限三态（契约 §2.1）：标题只说状态，下一步提示单独写，拒绝态给出「为什么要去设置」。
@@ -115,6 +116,7 @@ Page({
     await app.ensureUserReady();
     await this.syncPageUser();
     this.refreshProfileView();
+    this.hydrateProfileFromCloud();
     this.loadLocationAuthState();
     this.loadVersionInfo();
     await this.loadAchievementCount();
@@ -422,6 +424,25 @@ Page({
     this.setData({ profileView: profileLib.buildProfileView(profile) });
   },
 
+  // 本机画像为空（换手机 / 清缓存）时从云端恢复；恢复失败只当日新用户，不弹错。
+  hydrateProfileFromCloud() {
+    const local = profileLib.readProfile(wx);
+    if (local && local.answeredAt > 0) {
+      return;
+    }
+    fetchProfileFromCloud().then((result) => {
+      if (!result || !result.ok || !result.profile) {
+        return;
+      }
+      const merged = profileLib.sanitizeProfile(result.profile);
+      if (!merged.answeredAt) {
+        return;
+      }
+      profileLib.writeProfile(wx, merged);
+      this.refreshProfileView();
+    }).catch(() => {});
+  },
+
   ensureQuestions() {
     if (Array.isArray(this.data.questions) && this.data.questions.length) {
       return this.data.questions;
@@ -453,6 +474,7 @@ Page({
       profile: currentProfile,
     });
     profileLib.writeProfile(wx, nextProfile);
+    saveProfileToCloud(nextProfile);
     this.refreshProfileView();
     wx.showToast({ title: '画像已更新', icon: 'success' });
   },
@@ -467,6 +489,7 @@ Page({
       return;
     }
     profileLib.writeProfile(wx, result.profile);
+    saveProfileToCloud(result.profile);
     this.refreshProfileView();
   },
 
@@ -534,7 +557,7 @@ Page({
   handleClearLocalData() {
     wx.showModal({
       title: '清除本地数据',
-      content: '会清掉本机画像与对话记录，清除后重新进小程序要重新回答 4 题。账号资料与历史足迹不会删除。',
+      content: '会清掉本机与云端的画像、本机对话记录，清除后重新进小程序要重新做一次小测。账号资料与历史足迹不会删除。',
       confirmText: '清除',
       confirmColor: '#a55449',
       success: (res) => {
@@ -551,6 +574,8 @@ Page({
     try {
       profileLib.clearProfile(wx);
       chatLib.clearChatHistory(wx);
+      // 云端画像同步清掉，否则下次启动又会被 hydrate 捞回来，用户会觉得"没清干净"。
+      clearProfileToCloud();
     } catch (error) {
       // utils 已保证不抛；这里只是兜底，清除失败也不阻断页面刷新。
     }

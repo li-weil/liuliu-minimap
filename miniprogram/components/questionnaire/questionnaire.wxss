@@ -213,3 +213,66 @@
   box-shadow: none;
   border-top: 2rpx dashed rgba(201, 183, 149, 0.8);
 }
+
+/* ---------- IP：品牌头 + 图片选项 ---------- */
+.q-brand {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 24rpx;
+}
+
+.q-brand-avatar {
+  flex-shrink: 0;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 999rpx;
+  background: #f4efe6;
+}
+
+.q-brand-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
+}
+
+.q-brand-name {
+  font-family: var(--m4-hand);
+  color: #3f402f;
+  font-size: 28rpx;
+  line-height: 1.2;
+  letter-spacing: 2rpx;
+}
+
+.q-brand-line {
+  color: #9a9082;
+  font-size: 21rpx;
+  line-height: 1.4;
+}
+
+.q-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16rpx;
+}
+
+.q-option {
+  min-height: 176rpx;
+  padding: 20rpx 16rpx 18rpx;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12rpx;
+  text-align: center;
+}
+
+.q-option-img {
+  width: 76rpx;
+  height: 76rpx;
+}
+
+.q-option-label {
+  font-size: 26rpx;
+  line-height: 1.3;
+}

@@ -47,6 +47,7 @@ let fakeView = { hasAnswers: false, bars: [], chatNeeds: [], summaryLine: '', up
 let fakeScoredProfile = null;
 let fakeRemovedProfile = null;
 let fakeRemoveResult = null;
+let cloudFetchReply = { ok: false, profile: null, expired: false };
 let lastScoreArgs = null;
 let lastRemoveArgs = null;
 const fakeQuestions = [{ id: 'companion', options: [] }];
@@ -83,12 +84,29 @@ const profileSpy = {
     callLog.push('getQuestions');
     return fakeQuestions;
   },
+  // 云端回填要真的走一次清洗：用真实实现，不记账（保持既有 callLog 断言稳定）。
+  sanitizeProfile: realProfileLib.sanitizeProfile,
 };
 
 const chatSpy = {
   clearChatHistory() {
     callLog.push('clearChatHistory');
     return true;
+  },
+};
+
+const profileServiceSpy = {
+  saveProfileToCloud(profile) {
+    callLog.push('saveProfileToCloud');
+    return Promise.resolve({ ok: true, profile: profile || null });
+  },
+  fetchProfileFromCloud() {
+    callLog.push('fetchProfileFromCloud');
+    return Promise.resolve(cloudFetchReply);
+  },
+  clearProfileToCloud() {
+    callLog.push('clearProfileToCloud');
+    return Promise.resolve({ ok: true, removed: 1 });
   },
 };
 
@@ -157,6 +175,7 @@ function resetHarness(overrides) {
   fakeScoredProfile = fakeProfile;
   fakeRemovedProfile = fakeProfile;
   fakeRemoveResult = null;
+  cloudFetchReply = { ok: false, profile: null, expired: false };
   lastScoreArgs = null;
   lastRemoveArgs = null;
   achievementHandler = () => Promise.resolve({ achievements: [] });
@@ -195,6 +214,9 @@ Module._load = function patchedLoad(request, parent, isMain) {
     }
     if (/services[\\/]achievement(\.js)?$/.test(request)) {
       return achievementSpy;
+    }
+    if (/services[\\/]profile(\.js)?$/.test(request)) {
+      return profileServiceSpy;
     }
   }
   return originalLoad.call(this, request, parent, isMain);
@@ -270,7 +292,7 @@ check('4. 清除本地数据：先 showModal 二次确认，确认后 profile �
   assert.ok(modalBody.indexOf('wx.showModal') > -1, '缺少二次确认 modal');
   assert.ok(modalBody.indexOf("confirmText: '清除'") > -1, "confirmText 应为 '清除'");
   assert.ok(modalBody.indexOf("confirmColor: '#a55449'") > -1, '确认按钮颜色应为风险色 #a55449');
-  ['画像', '对话记录', '重新回答 4 题'].forEach((token) => {
+  ['画像', '对话记录', '重新做一次小测'].forEach((token) => {
     assert.ok(modalBody.indexOf(token) > -1, '确认文案缺少：' + token);
   });
   const clearBody = sliceBetween(profileJs, 'clearLocalData() {', '// === M5：关于 ===');
@@ -301,7 +323,9 @@ check('4. 清除本地数据：先 showModal 二次确认，确认后 profile �
   const profileAt = callLog.indexOf('clearProfile');
   const chatAt = callLog.indexOf('clearChatHistory');
   assert.ok(profileAt > 0 && chatAt > profileAt, '清除顺序应为 clearProfile → clearChatHistory');
-  assert.ok(callLog.indexOf('buildProfileView') > chatAt, '清除后应刷新画像视图');
+  const cloudAt = callLog.indexOf('clearProfileToCloud');
+  assert.ok(cloudAt > chatAt, '云端画像也要清：clearProfileToCloud 必须排在 clearChatHistory 之后');
+  assert.ok(callLog.indexOf('buildProfileView') > cloudAt, '清除后应刷新画像视图');
   assert.strictEqual(wxCalls.toast[0].title, '本地数据已清除');
   assert.strictEqual(confirmed.data.clearingLocalData, false, '清除后应恢复按钮状态');
 });
@@ -325,7 +349,7 @@ check('5. 问卷 finish：空 answers 视作取消不写；有 answers 写入且
   fakeScoredProfile = Object.assign({}, fakeProfile, { primary: 'family' });
   const page = createPage({ questionnaireVisible: true });
   page.handleQuestionnaireFinish({ detail: { answers: { companion: 2, goal: 1 }, skipped: [] } });
-  assert.deepStrictEqual(callLog, ['readProfile', 'scoreProfile', 'writeProfile', 'readProfile', 'buildProfileView']);
+  assert.deepStrictEqual(callLog, ['readProfile', 'scoreProfile', 'writeProfile', 'saveProfileToCloud', 'readProfile', 'buildProfileView']);
   assert.ok(lastScoreArgs, 'scoreProfile 未被调用');
   assert.strictEqual(lastScoreArgs.options.profile, fakeProfile, '写回必须带旧 profile（保留对话 signals）');
   assert.strictEqual(lastScoreArgs.options.skipped.length, 0);
@@ -343,7 +367,7 @@ check('6. 对话偏好 chips：handleRemoveNeed 调 removeNeed 并写回；未�
   fakeRemoveResult = { profile: fakeRemovedProfile, changed: true };
   const page = createPage();
   page.handleRemoveNeed({ currentTarget: { dataset: { need: '出片' } } });
-  assert.deepStrictEqual(callLog, ['readProfile', 'removeNeed:出片', 'writeProfile', 'readProfile', 'buildProfileView']);
+  assert.deepStrictEqual(callLog, ['readProfile', 'removeNeed:出片', 'writeProfile', 'saveProfileToCloud', 'readProfile', 'buildProfileView']);
   assert.ok(lastRemoveArgs);
   assert.strictEqual(lastRemoveArgs.profile, fakeProfile);
   assert.strictEqual(lastRemoveArgs.need, '出片');
@@ -474,7 +498,7 @@ check('12. 身份块逻辑逐行保留：登录 / 注册 / 编辑 / 退出 / 隐
 
 check('13. 画像块：summaryLine / 4 条条形 / updatedLabel / 可删 chips / 重新测一测 / 空态 + 固定说明', () => {
   const block = sliceBetween(profileWxml, '<view class="section-title">我的画像</view>', '<view class="section-title">我的卡册</view>');
-  ['profileView.hasAnswers', 'profileView.summaryLine', 'wx:for="{{profileView.bars}}"', 'style="width:{{item.score}}%"', 'profileView.updatedLabel', 'profileView.chatNeeds', 'data-need="{{item.need}}"', 'bindtap="handleRemoveNeed"', '重新测一测', '做个 4 题小测', '画像只存在本机，清除后需要重新回答。'].forEach((token) => {
+  ['profileView.hasAnswers', 'profileView.summaryLine', 'wx:for="{{profileView.bars}}"', 'style="width:{{item.score}}%"', 'profileView.updatedLabel', 'profileView.chatNeeds', 'data-need="{{item.need}}"', 'bindtap="handleRemoveNeed"', '重新测一测', '做个小测', '画像会同步到你的账号，换手机也能接着用；清除后需要重新回答。'].forEach((token) => {
     assert.ok(block.indexOf(token) > -1, '画像块缺少：' + token);
   });
   assert.ok(block.indexOf('bindtap="handleOpenQuestionnaire"') > -1, '两个按钮都应打开问卷');
@@ -630,6 +654,31 @@ async function runAsyncChecks() {
   settingsPage.handleOpenQuestionnaire();
   assert.strictEqual(settingsPage.data.questionnaireVisible, true);
   assert.ok(Array.isArray(settingsPage.data.questions) && settingsPage.data.questions.length > 0, '打开问卷应带 questions');
+  // 22. 画像上云：本机空 → 拉云端并回填；本机已有 → 不发请求。
+  resetHarness();
+  cloudFetchReply = {
+    ok: true,
+    expired: false,
+    profile: realProfileLib.scoreProfile({ companion: 1 }, { answeredAt: Date.now() }),
+  };
+  const cloudPage = createPage();
+  cloudPage.hydrateProfileFromCloud();
+  await new Promise((resolve) => { setImmediate(resolve); });
+  assert.strictEqual(callLog[0], 'readProfile', '先读本机画像');
+  assert.ok(callLog.indexOf('fetchProfileFromCloud') > 0, '本机没有画像时应拉云端');
+  assert.ok(callLog.indexOf('writeProfile') > callLog.indexOf('fetchProfileFromCloud'), '云端画像应回写到本机');
+  assert.ok(callLog.indexOf('buildProfileView') > callLog.indexOf('writeProfile'), '回填后应刷新视图');
+  const hydrateName = '22. 画像上云：本机空则拉云端回填，本机已有画像时不再发请求';
+  checks.push(hydrateName);
+  console.log('ok   ' + hydrateName);
+
+  resetHarness();
+  fakeProfile = realProfileLib.scoreProfile({ companion: 1 }, { answeredAt: Date.now() });
+  const localPage = createPage();
+  localPage.hydrateProfileFromCloud();
+  await new Promise((resolve) => { setImmediate(resolve); });
+  assert.strictEqual(callLog.indexOf('fetchProfileFromCloud'), -1, '本机已有画像不应再拉云端');
+
   const actName = '21. 设置 / 卡册动作：去设置后重读、反馈跳转、switchTab 历史足迹、打开问卷带题';
   checks.push(actName);
   console.log('ok   ' + actName);

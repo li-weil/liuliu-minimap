@@ -1,6 +1,7 @@
 const { recommendSpots, generateMission } = require('../../services/dongao');
 const { dongaoProfileEnabled, dongaoPreviewEnabled, debugGenerationPanel } = require('../../utils/config');
 const profileLib = require('../../utils/dongao-profile');
+const { fetchProfileFromCloud, saveProfileToCloud } = require('../../services/profile');
 const rankLib = require('../../utils/dongao-rank');
 const { pickSpotPhoto, FALLBACK_LOCAL } = require('../../utils/dongao-spot-photos');
 const {
@@ -39,6 +40,31 @@ function saveProfile(profile) {
   } catch (error) {
     // 存不进去也不阻塞体验，下次进入会重新问一次。
   }
+}
+
+// 本地没有答过题（换手机 / 清缓存）：先按空画像渲染首屏，再从云端补；失败就当日新用户。
+function hydrateProfileFromCloud(page) {
+  const local = page.data.profile;
+  if (!dongaoProfileEnabled || !local || local.answeredAt > 0) {
+    return;
+  }
+  fetchProfileFromCloud().then((result) => {
+    if (!result || !result.ok || !result.profile) {
+      return;
+    }
+    const merged = profileLib.sanitizeProfile(result.profile);
+    if (!merged.answeredAt) {
+      return;
+    }
+    saveProfile(merged);
+    page.setData({
+      profile: merged,
+      profileLabels: profileLib.describeProfile(merged),
+      profileKicker: buildProfileKicker(merged),
+      showQuestionnaire: false,
+      phase: 'ready',
+    });
+  }).catch(() => {});
 }
 
 // 首屏的一句话画像：让人一眼知道「这条推荐是按什么挑的」。
@@ -128,8 +154,8 @@ Page({
     });
     const profile = readProfile();
     const labels = profileLib.describeProfile(profile);
-    const fresh = profileLib.isProfileFresh(profile, Date.now());
-    const needQuestionnaire = dongaoProfileEnabled && !fresh;
+    // shouldAskProfile 会把「稍后再说」也算进去：跳过过的 7 天内不再弹，避免首屏反复挡人。
+    const needQuestionnaire = dongaoProfileEnabled && profileLib.shouldAskProfile(profile, Date.now());
     this.setData({
       profile,
       profileLabels: labels,
@@ -144,6 +170,7 @@ Page({
       })),
       devSpotNames: listAllSpots().map((spot) => spot.name),
     });
+    hydrateProfileFromCloud(this);
   },
 
   onUnload() {
@@ -164,6 +191,13 @@ Page({
     const detail = event && event.detail ? event.detail : {};
     const answers = detail.answers && typeof detail.answers === 'object' ? detail.answers : {};
     const skipped = Array.isArray(detail.skipped) ? detail.skipped : [];
+    // 「稍后再说」/ 全跳过：不写默认答案（否则会被贴成"情侣 + 好看好拍"），只记 deferredAt。
+    if (!Object.keys(answers).length) {
+      const deferred = profileLib.deferProfile(this.data.profile, Date.now());
+      saveProfile(deferred);
+      this.setData({ profile: deferred, showQuestionnaire: false, phase: 'ready' });
+      return;
+    }
     // 带上旧画像：重测时保留对话累计的 signals / signalCount（设计说明 §4.6），只重算客群与 needs。
     const profile = profileLib.scoreProfile(answers, {
       skipped,
@@ -171,6 +205,7 @@ Page({
       profile: this.data.profile,
     });
     saveProfile(profile);
+    saveProfileToCloud(profile);
     const labels = profileLib.describeProfile(profile);
     this.setData({
       profile,

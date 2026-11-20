@@ -9,6 +9,13 @@
     </view>
 
     <block wx:if="{{currentQuestion}}">
+      <view class="q-brand">
+        <image class="q-brand-avatar" src="/images/liuliu-cat.png" mode="aspectFit" />
+        <view class="q-brand-copy">
+          <view class="q-brand-name">遛遛</view>
+          <view class="q-brand-line">答几道小题，遛遛更懂你</view>
+        </view>
+      </view>
       <view class="q-index">{{stepIndex + 1}} / {{totalCount}}</view>
       <view class="q-title">{{currentQuestion.title}}</view>
       <view wx:if="{{currentQuestion.subtitle}}" class="q-sub">{{currentQuestion.subtitle}}</view>
@@ -23,12 +30,13 @@
           data-index="{{index}}"
           bindtap="onOptionTap"
         >
+          <image wx:if="{{item.img}}" class="q-option-img" src="{{item.img}}" mode="aspectFit" />
           <view class="q-option-label">{{item.label}}</view>
         </view>
       </view>
 
       <view class="q-skip" hover-class="q-skip-press" hover-stay-time="80" bindtap="onSkipTap">这题先跳过</view>
-      <view class="q-tip">答题只存在本机，7 天后会再问一次；随时可以重测。</view>
+      <view class="q-tip">答题会同步到你的账号，只用于给你推荐；7 天后会再问一次，随时可以重测。</view>
     </block>
   </view>
 </view>

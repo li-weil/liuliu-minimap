@@ -15,6 +15,8 @@ const {
   createEmptyProfile,
   scoreProfile,
   sanitizeProfile,
+  deferProfile,
+  shouldAskProfile,
   isProfileFresh,
   isProfileComplete,
   applyChatSignal,
@@ -41,6 +43,7 @@ const EMPTY_PROFILE = {
   version: 1,
   answeredAt: 0,
   expiresAt: 0,
+  deferredAt: 0,
   skipped: [],
   answers: {},
   scores: { couple: 0, family: 0, elder: 0, hardcore: 0 },
@@ -71,9 +74,9 @@ eq(AUDIENCE_LABELS, {
 
 // ---------- 题目与权重表（冻结契约，逐项断言） ----------
 const questions = getQuestions();
-eq(questions.map((q) => q.id), ['companion', 'goal', 'energy', 'duration'], '题目顺序固定');
-eq(questions.map((q) => q.defaultAnswer), [1, 0, 1, 1], 'defaultAnswer 表');
-eq(questions.map((q) => q.title), ['这次和谁一起？', '最想要什么？', '体力节奏？', '在岛上多久？'], '题目文案');
+eq(questions.map((q) => q.id), ['companion', 'goal', 'energy', 'duration', 'source'], '题目顺序固定（前 4 题计分，第 5 题只采集渠道）');
+eq(questions.map((q) => q.defaultAnswer), [1, 0, 1, 1, -1], 'defaultAnswer 表（source 无默认）');
+eq(questions.map((q) => q.title), ['这次和谁一起？', '最想要什么？', '体力节奏？', '在岛上多久？', '从哪儿知道东澳岛的？'], '题目文案');
 eq(questions[0].options.map((o) => o.label), ['一个人', '伴侣或朋友', '带孩子', '带长辈'], 'Q1 选项顺序');
 eq(questions[0].options.map((o) => o.weights), [
   { couple: 10, hardcore: 25 },
@@ -108,6 +111,14 @@ eq(questions[3].options.map((o) => o.weights || null), [
   { couple: 5, elder: 5 },
 ], 'Q4 权重表');
 
+// Q5 只采集渠道：不参与评分，跳过也不能替用户编一条渠道
+ok(questions[4].collectOnly === true, 'Q5 标记 collectOnly');
+eq(questions[4].options.length, 4, 'Q5 四个渠道选项');
+eq(questions[4].options.map((o) => o.weights || null), [null, null, null, null], 'Q5 无权重');
+eq(scoreProfile({ source: 2 }).answers, { source: 2 }, 'Q5 答案会被存下来');
+eq(scoreProfile({ source: 2 }).scores, { couple: 0, family: 0, elder: 0, hardcore: 0 }, 'Q5 不影响客群分数');
+eq(scoreProfile({}, { skipped: ['source'] }).answers, {}, 'Q5 跳过不写默认渠道');
+
 // 非对称项：同样"一个人"和"伴侣"不能互相替代
 ok(questions[0].options[0].weights.hardcore > questions[0].options[0].weights.couple, '一个人偏硬核');
 ok(questions[0].options[1].weights.couple > questions[0].options[1].weights.hardcore, '伴侣或朋友偏情侣');
@@ -120,6 +131,18 @@ questionCopy[0].title = '改坏了';
 questionCopy[0].options[0].weights.couple = 999;
 ok(getQuestions()[0].title === '这次和谁一起？', 'getQuestions 返回副本（title）');
 ok(getQuestions()[0].options[0].weights.couple === 10, 'getQuestions 返回副本（weights）');
+
+// 图片选项素材必须真的存在：wxml 直接引用 option.img，缺文件就是线上裂图。
+const fs = require('fs');
+const path = require('path');
+const MP_ROOT = path.resolve(__dirname, '..', 'miniprogram');
+questions.forEach((question) => {
+  question.options.forEach((option) => {
+    if (!option.img) return;
+    assert.ok(option.img.charAt(0) === '/', '选项图应是 / 开头的包内路径：' + option.img);
+    assert.ok(fs.existsSync(path.join(MP_ROOT, option.img)), '选项图素材缺失：' + option.img);
+  });
+});
 
 // ---------- 空画像 ----------
 eq(createEmptyProfile(), EMPTY_PROFILE, 'createEmptyProfile 字段');
@@ -262,6 +285,24 @@ eq(dirty.needs, ['出片', '科普'], 'needs 只留白名单且最多 2 个');
 ok(dirty.energy === 2 && dirty.duration === 2, '非法 energy/duration 回落到 2');
 ok(dirty.signalCount === 0, '非法 signalCount 归 0');
 eq(dirty.signals, { 出片: 5 }, 'signals 过滤白名单 + 上限 5');
+eq(sanitizeProfile({ version: 1, answers: {}, deferredAt: FIXED_NOW }).deferredAt, FIXED_NOW, 'deferredAt 原样保留');
+eq(sanitizeProfile({ version: 1, answers: {}, deferredAt: 'x' }).deferredAt, 0, '非法 deferredAt 归 0');
+
+// ---------- deferProfile / shouldAskProfile（「稍后再说」口径） ----------
+const emptyProfile = createEmptyProfile();
+ok(shouldAskProfile(emptyProfile, FIXED_NOW), '空画像要出问卷');
+const deferred = deferProfile(emptyProfile, FIXED_NOW);
+eq(deferred.deferredAt, FIXED_NOW, 'deferProfile 写入 deferredAt');
+eq(deferred.answeredAt, 0, '稍后再说不能写 answeredAt（否则会被当成答过题）');
+eq(deferred.expiresAt, 0, '稍后再说不能刷新 expiresAt');
+ok(!shouldAskProfile(deferred, FIXED_NOW + 1), '刚跳过不再追问');
+ok(!shouldAskProfile(deferred, FIXED_NOW + PROFILE_TTL_MS - 1), '跳过后的 7 天内不追问');
+ok(shouldAskProfile(deferred, FIXED_NOW + PROFILE_TTL_MS), '跳过满 7 天后重新出问卷');
+const freshForAsk = scoreProfile({ companion: 1 }, { answeredAt: FIXED_NOW });
+ok(!shouldAskProfile(freshForAsk, FIXED_NOW), '画像新鲜时不出问卷');
+eq(shouldAskProfile(null, FIXED_NOW), true, 'null 画像要出问卷');
+ok(deferProfile(null, FIXED_NOW).deferredAt === FIXED_NOW, 'deferProfile 容忍脏入参');
+eq(emptyProfile.deferredAt, 0, 'deferProfile 不改入参');
 
 const secondarySame = sanitizeProfile({
   version: 1,
@@ -302,9 +343,12 @@ ok(isProfileFresh({ ...fresh, expiresAt: Date.now() + 60000 }, Date.now()), 'now
 ok(!isProfileFresh({ ...fresh, expiresAt: Date.now() - 1000 }, Date.now()), 'now 缺省可判过期');
 
 // ---------- isProfileComplete ----------
-ok(isProfileComplete(scoreProfile({ companion: 1, goal: 0, energy: 1, duration: 1 })), '四题答完即完整');
-ok(!isProfileComplete(scoreProfile({ companion: 1, goal: 0, energy: 1 })), '缺一题不完整');
-ok(isProfileComplete(scoreProfile({ companion: 1, goal: 0, energy: 1 }, { skipped: ['duration'] })), 'skipped 题算已处理');
+// 完整判据覆盖全部 5 题：来源题要么答、要么明确跳过。
+ok(isProfileComplete(scoreProfile({ companion: 1, goal: 0, energy: 1, duration: 1, source: 0 })), '五题答完即完整');
+ok(isProfileComplete(scoreProfile({ companion: 1, goal: 0, energy: 1, duration: 1 }, { skipped: ['source'] })), '来源题跳过也算已处理');
+ok(!isProfileComplete(scoreProfile({ companion: 1, goal: 0, energy: 1, duration: 1 })), '来源题没答没跳过不算完整');
+ok(!isProfileComplete(scoreProfile({ companion: 1, goal: 0, energy: 1 }, { skipped: ['source'] })), '缺一题不完整');
+ok(isProfileComplete(scoreProfile({ companion: 1, goal: 0, energy: 1 }, { skipped: ['duration', 'source'] })), 'skipped 题算已处理');
 ok(!isProfileComplete({ answers: { companion: 1, goal: 0, energy: 1, duration: 9 }, skipped: [] }), '非法下标不算完整');
 ok(!isProfileComplete(null), 'null 不完整');
 

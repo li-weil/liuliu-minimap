@@ -20,16 +20,17 @@ const AUDIENCE_LABELS = {
 
 // 4 道题的选项顺序 / 权重是冻结契约：答案里存选项下标，改顺序等于改历史画像语义。
 // weights 只影响客群四维；energy / duration 是独立维度，need 用于 needs top2。
+// 第 1–4 题参与评分；第 5 题 source 只采集渠道，collectOnly 不参与评分、不留默认值。
 const QUESTIONS = [
   {
     id: 'companion',
     title: '这次和谁一起？',
     subtitle: '同行人不同，好走的路线也不同',
     options: [
-      { label: '一个人', weights: { couple: 10, hardcore: 25 } },
-      { label: '伴侣或朋友', weights: { couple: 40, hardcore: 10 } },
-      { label: '带孩子', weights: { family: 40, couple: 5 } },
-      { label: '带长辈', weights: { elder: 40, family: 5 } },
+      { label: '一个人', img: '/assets/stickers/compass.png', weights: { couple: 10, hardcore: 25 } },
+      { label: '伴侣或朋友', img: '/assets/stickers/sun.png', weights: { couple: 40, hardcore: 10 } },
+      { label: '带孩子', img: '/assets/stickers/fish.png', weights: { family: 40, couple: 5 } },
+      { label: '带长辈', img: '/assets/stickers/shell.png', weights: { elder: 40, family: 5 } },
     ],
     defaultAnswer: 1,
   },
@@ -38,10 +39,10 @@ const QUESTIONS = [
     title: '最想要什么？',
     subtitle: '这次出门最想带走的收获',
     options: [
-      { label: '好看好拍', weights: { couple: 20 }, need: '出片' },
-      { label: '孩子有收获', weights: { family: 20 }, need: '科普' },
-      { label: '轻松省心', weights: { elder: 20 }, need: '省心' },
-      { label: '玩点有意思的', weights: { hardcore: 20 }, need: '挑战' },
+      { label: '好看好拍', img: '/assets/stickers/starfish.png', weights: { couple: 20 }, need: '出片' },
+      { label: '孩子有收获', img: '/assets/stickers/island.png', weights: { family: 20 }, need: '科普' },
+      { label: '轻松省心', img: '/assets/stickers/cloud.png', weights: { elder: 20 }, need: '省心' },
+      { label: '玩点有意思的', img: '/assets/stickers/sailboat.png', weights: { hardcore: 20 }, need: '挑战' },
     ],
     defaultAnswer: 0,
   },
@@ -50,9 +51,9 @@ const QUESTIONS = [
     title: '体力节奏？',
     subtitle: '按当天状态选，不用勉强',
     options: [
-      { label: '能爬山走远', energy: 3, weights: { hardcore: 15 } },
-      { label: '走走停停', energy: 2 },
-      { label: '尽量少走', energy: 1, weights: { elder: 15, family: 5 } },
+      { label: '能爬山走远', img: '/assets/stickers/lighthouse.png', energy: 3, weights: { hardcore: 15 } },
+      { label: '走走停停', img: '/assets/stickers/wave.png', energy: 2 },
+      { label: '尽量少走', img: '/assets/stickers/buoy.png', energy: 1, weights: { elder: 15, family: 5 } },
     ],
     defaultAnswer: 1,
   },
@@ -61,12 +62,25 @@ const QUESTIONS = [
     title: '在岛上多久？',
     subtitle: '待多久决定能走多深',
     options: [
-      { label: '两三小时', duration: 1 },
-      { label: '半天', duration: 2 },
-      { label: '一整天', duration: 3 },
-      { label: '住一晚', duration: 3, weights: { couple: 5, elder: 5 } },
+      { label: '两三小时', img: '/assets/stickers/gull.png', duration: 1 },
+      { label: '半天', img: '/assets/stickers/palm.png', duration: 2 },
+      { label: '一整天', img: '/assets/stickers/anchor.png', duration: 3 },
+      { label: '住一晚', img: '/assets/stickers/ticket.png', duration: 3, weights: { couple: 5, elder: 5 } },
     ],
     defaultAnswer: 1,
+  },
+  {
+    id: 'source',
+    title: '从哪儿知道东澳岛的？',
+    subtitle: '看看推广有没有用，不影响给你推荐',
+    collectOnly: true,
+    options: [
+      { label: '小红书 / 抖音', img: '/assets/stickers/stamp.png' },
+      { label: '综艺或影视', img: '/assets/stickers/sanddollar.png' },
+      { label: '朋友家人推荐', img: '/assets/stickers/shell.png' },
+      { label: '公司 / 学校组织', img: '/assets/stickers/sailboat.png' },
+    ],
+    defaultAnswer: -1,
   },
 ];
 
@@ -111,6 +125,7 @@ function createEmptyProfile(now) {
     version: PROFILE_VERSION,
     answeredAt: 0,
     expiresAt: 0,
+    deferredAt: 0,
     skipped: [],
     answers: {},
     scores,
@@ -137,7 +152,8 @@ function getEffectiveOptionIndex(question, answers, skipped) {
     }
   }
   if (question && skipped.indexOf(question.id) > -1) {
-    return question.defaultAnswer;
+    // 采集题（来源）不参与评分，跳过时不能回落到默认选项，否则等于替用户编一条渠道。
+    return question.collectOnly ? -1 : question.defaultAnswer;
   }
   return -1;
 }
@@ -307,6 +323,12 @@ function sanitizeProfile(raw, now) {
 
   const skipped = normalizeSkipped(raw.skipped);
 
+  // "稍后再说"只记时间戳，不写 answeredAt：画像仍是空画像，但 7 天内不再弹问卷。
+  let deferredAt = 0;
+  if (Number.isFinite(raw.deferredAt) && raw.deferredAt > 0) {
+    deferredAt = Math.round(raw.deferredAt);
+  }
+
   const scores = {};
   const sourceScores = isPlainObject(raw.scores) ? raw.scores : {};
   AUDIENCE_KEYS.forEach((key) => {
@@ -350,6 +372,7 @@ function sanitizeProfile(raw, now) {
     version: PROFILE_VERSION,
     answeredAt,
     expiresAt: answeredAt > 0 ? answeredAt + PROFILE_TTL_MS : 0,
+    deferredAt,
     skipped,
     answers,
     scores,
@@ -415,6 +438,27 @@ function isProfileFresh(profile, now) {
   const current = Number.isFinite(now) ? now : Date.now();
   // 严格大于：expiresAt === now 视为过期，边界不会多留一毫秒的"新鲜"。
   return Number.isFinite(profile.expiresAt) && profile.expiresAt > current;
+}
+
+// 「稍后再说」：不写 answeredAt，只记 deferredAt，让问卷 7 天后再出现。
+function deferProfile(profile, now) {
+  const current = Number.isFinite(now) ? now : Date.now();
+  const next = sanitizeProfile(profile);
+  next.deferredAt = Math.round(current);
+  return next;
+}
+
+// 是否需要出问卷：画像新鲜就不问；明确跳过过的，一个 TTL 内也不再追问。
+function shouldAskProfile(profile, now) {
+  const current = Number.isFinite(now) ? now : Date.now();
+  if (isProfileFresh(profile, current)) {
+    return false;
+  }
+  const deferredAt = isPlainObject(profile) && Number.isFinite(profile.deferredAt) ? profile.deferredAt : 0;
+  if (deferredAt > 0 && current - deferredAt < PROFILE_TTL_MS) {
+    return false;
+  }
+  return true;
 }
 
 function isProfileComplete(profile) {
@@ -610,6 +654,8 @@ module.exports = {
   createEmptyProfile,
   scoreProfile,
   sanitizeProfile,
+  deferProfile,
+  shouldAskProfile,
   isProfileFresh,
   isProfileComplete,
   applyChatSignal,
