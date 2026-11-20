@@ -49,12 +49,13 @@ exports.main = async (event) => {
     updatedAt: now,
   };
 
-  if (walkId) {
-    const existingDoc = await db.collection('walkRecords').doc(walkId).get();
-    const existing = existingDoc.data;
-    if (!existing) {
-      throw new Error('walk_not_found');
-    }
+  // 用 where 查询而不是 doc().get()：doc().get() 在文档不存在时会直接抛错，
+  // 导致「草稿里的 walkId 已失效」直接被包装成 -504002 云函数调用失败，用户只看到“保存失败”。
+  const existing = walkId
+    ? ((await db.collection('walkRecords').where({ _id: walkId }).limit(1).get()).data || [])[0]
+    : null;
+
+  if (walkId && existing) {
     if (existing.userId !== wxContext.OPENID) {
       throw new Error('permission_denied');
     }
@@ -82,6 +83,8 @@ exports.main = async (event) => {
     return { ok: true, id: walkId, walk: updatedDoc.data, achievements: achievementState, albumStats };
   }
 
+  // walkId 为空，或草稿指向的记录已不存在（记录被删、旧预览 id、切换过环境）：
+  // 降级为新增，保证用户这次漫步仍然能存下来。
   payload.createdAt = now;
   const result = await db.collection('walkRecords').add({ data: payload });
   const createdDoc = await db.collection('walkRecords').doc(result._id).get();

@@ -1,14 +1,14 @@
 module.exports = {
-  // 火山引擎方舟 API Key
+  // 默认走 DeepSeek，与 dongaoGenerate / generateTheme 使用同一套环境变量。
+  // 密钥不写进仓库，部署后在云函数环境变量里配置 DEEPSEEK_API_KEY。
   apiKey: '',
 
-  // 方舟 OpenAI 兼容地址
-  baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
+  // DeepSeek OpenAI 兼容地址
+  baseUrl: 'https://api.deepseek.com',
 
-  // 豆包文本模型接入点 ID
-  // 建议填写你在火山方舟“在线推理/自定义推理接入点”里创建出来的 endpoint id
-  // 不是直接填展示名称，很多账号直接用模型名会报无权限或不存在
-  textModel: 'ep-20260401023326-j7z49',
+  // 与主题生成同款文本模型
+  model: 'deepseek-flash',
 
-  timeoutMs: 20000,
+  // 单次 HTTP 请求超时；云函数自身的响应时间上限还要在云端控制台调高（建议 30s-60s）。
+  timeoutMs: 60000,
 };
