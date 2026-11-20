@@ -457,8 +457,8 @@ function assertShape(result) {
       assert.strictEqual(/\d{1,2}[:：]\d{2}/.test(context.text), false, question + ' 上下文出现具体时刻');
       assert.strictEqual(/班[次]?\s*\d/.test(context.text), false, question + ' 上下文出现具体班次');
       assert.strictEqual(/\d+\s*元/.test(context.text), false, question + ' 上下文出现票价');
-      const fallback = kb.buildFallbackReply({ question: question, index: INDEX_JSON, island: ISLAND_JSON, spotProfiles: LOCAL_PROFILES, context: context });
-      assert.ok(fallback.length > 0 && fallback.length <= 80, '船班兜底必须 <=80 字');
+      const fallback = kb.buildFallbackReply({ question: question, index: INDEX_JSON, island: ISLAND_JSON, spotProfiles: LOCAL_PROFILES, context: context, entry: 'mission' });
+      assert.ok(fallback.length > 0 && fallback.length <= kb.MAX_REPLY_CHARS_MISSION, '船班兜底在 mission 入口必须 <=80 字');
       assert.ok(fallback.indexOf('官方') > -1 || fallback.indexOf('服务中心') > -1, '船班兜底必须给官方渠道/服务中心');
       assert.strictEqual(/\d{1,2}[:：]\d{2}/.test(fallback), false, '船班兜底出现具体时刻');
       assert.strictEqual(/班[次]?\s*\d/.test(fallback), false, '船班兜底出现具体班次');
@@ -504,21 +504,54 @@ function assertShape(result) {
     assert.strictEqual(context.text, '');
     assert.deepStrictEqual(context.sources, []);
     assert.deepStrictEqual(context.gaps, []);
-    const fallback = kb.buildFallbackReply({ question: '帮我写一首关于星星的诗', index: INDEX_JSON, island: ISLAND_JSON, spotProfiles: LOCAL_PROFILES, context: context });
+    const fallback = kb.buildFallbackReply({ question: '帮我写一首关于星星的诗', index: INDEX_JSON, island: ISLAND_JSON, spotProfiles: LOCAL_PROFILES, context: context, entry: 'tab' });
     assert.ok(fallback.indexOf('说不准') > -1, '兜底必须说"说不准"');
     assert.ok(fallback.indexOf('服务中心') > -1 || fallback.indexOf('问我') > -1, '兜底必须给下一步');
-    assert.ok(fallback.length <= 80, '兜底必须 <=80 字');
+    assert.ok(fallback.length > 0 && fallback.length <= kb.MAX_REPLY_CHARS_TAB, 'tab 兜底必须 <=160 字');
+    const missionFallback = kb.buildFallbackReply({ question: '帮我写一首关于星星的诗', index: INDEX_JSON, island: ISLAND_JSON, spotProfiles: LOCAL_PROFILES, context: context, entry: 'mission' });
+    assert.ok(missionFallback.length > 0 && missionFallback.length <= kb.MAX_REPLY_CHARS_MISSION, 'mission 兜底必须 <=80 字');
+  });
+
+  // ---------- ④b 分入口回复长度（单一真相源） ----------
+
+  check('④b resolveReplyLimit / clipReply / sanitizeReply：tab 160 字、mission 80 字，按入口截断', function () {
+    assert.strictEqual(kb.MAX_REPLY_CHARS_TAB, 160);
+    assert.strictEqual(kb.MAX_REPLY_CHARS_MISSION, 80);
+    assert.strictEqual(kb.resolveReplyLimit('tab'), 160);
+    assert.strictEqual(kb.resolveReplyLimit('mission'), 80);
+    assert.strictEqual(kb.resolveReplyLimit(undefined), 160, '缺省入口应按 tab');
+    assert.strictEqual(kb.resolveReplyLimit('other'), 160, '非法入口应按 tab');
+
+    const longReply = new Array(400).join('岛');
+    const tabReply = kb.clipReply(longReply, 'tab');
+    assert.ok(tabReply.length > kb.MAX_REPLY_CHARS_MISSION && tabReply.length <= kb.MAX_REPLY_CHARS_TAB, 'tab 截断上限应为 160: ' + tabReply.length);
+    assert.strictEqual(tabReply.slice(-1), '…', 'tab 超长应留省略号');
+    const missionReply = kb.clipReply(longReply, 'mission');
+    assert.ok(missionReply.length > 0 && missionReply.length <= kb.MAX_REPLY_CHARS_MISSION, 'mission 截断上限应为 80: ' + missionReply.length);
+    assert.strictEqual(missionReply.slice(-1), '…', 'mission 超长应留省略号');
+    const shortReply = '婚礼堂下午光线最好。';
+    assert.strictEqual(kb.clipReply(shortReply, 'mission'), shortReply, '未超上限不应改写回复');
+
+    const dirty = kb.sanitizeReply('【推荐】联系电话 0756-8855888，手机 13800138000，' + longReply, 'mission');
+    assert.strictEqual(dirty.indexOf('0756'), -1, 'sanitizeReply 应去电话');
+    assert.strictEqual(dirty.indexOf('13800138000'), -1, 'sanitizeReply 应去手机号');
+    assert.strictEqual(dirty.indexOf('【'), -1, 'sanitizeReply 应去营销标签');
+    assert.ok(dirty.length <= kb.MAX_REPLY_CHARS_MISSION, 'sanitizeReply 必须按入口收口: ' + dirty.length);
   });
 
   // ---------- ⑤ parseModelReply ----------
 
-  check('⑤ parseModelReply：非法 JSON / 超 80 字 / 非法 signal', function () {
+  check('⑤ parseModelReply：非法 JSON / 超长按入口截断（mission 80 / tab 160）/ 非法 signal', function () {
     assert.strictEqual(kb.parseModelReply('不是 JSON'), null);
     assert.strictEqual(kb.parseModelReply(''), null);
     assert.strictEqual(kb.parseModelReply('{"foo":"bar"}'), null);
     const longReply = new Array(120).join('字');
-    const parsedLong = kb.parseModelReply(JSON.stringify({ reply: longReply, confidence: 'high' }));
-    assert.ok(parsedLong && parsedLong.reply.length <= 80, '超长回复必须截到 <=80 字');
+    const parsedMission = kb.parseModelReply(JSON.stringify({ reply: longReply, confidence: 'high' }), 'mission');
+    assert.ok(parsedMission && parsedMission.reply.length <= kb.MAX_REPLY_CHARS_MISSION, 'mission 超长回复必须截到 <=80 字');
+    assert.ok(parsedMission.reply.length < longReply.length, 'mission 超长回复必须真的被截断');
+    const parsedTab = kb.parseModelReply(JSON.stringify({ reply: longReply, confidence: 'high' }), 'tab');
+    assert.ok(parsedTab && parsedTab.reply.length > kb.MAX_REPLY_CHARS_MISSION, 'tab 回复不应再被 80 字卡死');
+    assert.ok(parsedTab.reply.length <= kb.MAX_REPLY_CHARS_TAB, 'tab 回复必须 <=160 字');
     const parsedSignal = kb.parseModelReply(JSON.stringify({ reply: '好的', signal: { need: '随便', delta: 1 } }));
     assert.strictEqual(parsedSignal.signal, null, '非法 need 必须丢弃 signal');
     const parsedDelta = kb.parseModelReply(JSON.stringify({ reply: '好的', signal: { need: '出片', delta: 3 } }));
@@ -631,6 +664,14 @@ function assertShape(result) {
     assert.strictEqual(prompt.systemPrompt.indexOf('陪游客聊天'), -1, '不能出现拟人化陪聊口径');
     assert.ok(prompt.systemPrompt.indexOf('不要 JSON') > -1, 'system prompt 必须改纯文本口径');
     assert.strictEqual(prompt.systemPrompt.indexOf('"signal"'), -1, 'system prompt 不应再要求模型给 signal');
+    assert.ok(prompt.systemPrompt.indexOf('不提供情感陪伴') > -1, '必须保留"不提供情感陪伴"的合规条款');
+    assert.ok(prompt.systemPrompt.indexOf('1-3 句') > -1, '人格应为 1-3 句短句，不再要求一句话');
+    assert.ok(prompt.systemPrompt.indexOf('熟人') > -1, '语气应是岛上熟人在指路');
+    assert.strictEqual(prompt.systemPrompt.indexOf('只回一句话'), -1, '去掉"必须一句话"的死板口径');
+    assert.ok(prompt.userPrompt.indexOf('不超过 80 字') > -1, 'mission 入口输出要求应写 80 字上限');
+    assert.ok(prompt.userPrompt.indexOf('1-3 句') > -1, '输出要求允许 1-3 句');
+    const tabPrompt = kb.buildPrompt({ question: '婚礼堂几点拍照最好看', context: context });
+    assert.ok(tabPrompt.userPrompt.indexOf('不超过 160 字') > -1, 'tab 入口输出要求应写 160 字上限');
     assert.ok(prompt.userPrompt.indexOf('婚礼堂') > -1);
     assert.ok(prompt.userPrompt.indexOf('【最近对话】') > -1);
     assert.ok(prompt.userPrompt.indexOf('游客画像') > -1);
@@ -957,6 +998,24 @@ function assertShape(result) {
     assert.strictEqual(result.confidence, 'high');
   });
 
+  await checkAsync('分入口长度：模型回复按 entry 截断（tab <=160 / mission <=80）', async function () {
+    const longReply = new Array(300).join('岛');
+    resetAll();
+    resetAi('ok', longReply);
+    const tabResult = await ask('婚礼堂几点拍照最好看');
+    assertShape(tabResult);
+    assert.ok(tabResult.reply.length > kb.MAX_REPLY_CHARS_MISSION, 'tab 回复不应再被 80 字卡死: ' + tabResult.reply.length);
+    assert.ok(tabResult.reply.length <= kb.MAX_REPLY_CHARS_TAB, 'tab 回复超 160 字: ' + tabResult.reply.length);
+    resetAll();
+    resetAi('ok', longReply);
+    const missionResult = await chat.main({
+      messages: [{ role: 'user', content: '这个点有什么讲究' }],
+      context: { entry: 'mission', spotName: '婚礼堂' },
+    });
+    assertShape(missionResult);
+    assert.ok(missionResult.reply.length <= kb.MAX_REPLY_CHARS_MISSION, 'mission 回复超 80 字: ' + missionResult.reply.length);
+  });
+
   await checkAsync('语料缓存：index / island / L1 在 5 分钟内复用（同点位两次调用只下载一次）', async function () {
     resetAll();
     chat = freshChat();
@@ -998,18 +1057,22 @@ function assertShape(result) {
 
   // ---------- 兜底直答 ----------
 
-  check('兜底直答：L1 命中只复述档案字段（<=80 字，不编价格）', function () {
+  check('兜底直答：L1 命中只复述档案字段（mission <=80 / tab <=160，不编价格）', function () {
     const context = buildCtx('婚礼堂几点拍照最好看');
-    const reply = kb.buildFallbackReply({ question: '婚礼堂几点拍照最好看', index: INDEX_JSON, island: ISLAND_JSON, spotProfiles: LOCAL_PROFILES, context: context });
-    assert.ok(reply.length > 0 && reply.length <= 80);
+    const reply = kb.buildFallbackReply({ question: '婚礼堂几点拍照最好看', index: INDEX_JSON, island: ISLAND_JSON, spotProfiles: LOCAL_PROFILES, context: context, entry: 'mission' });
+    assert.ok(reply.length > 0 && reply.length <= kb.MAX_REPLY_CHARS_MISSION);
+    const tabReply = kb.buildFallbackReply({ question: '婚礼堂几点拍照最好看', index: INDEX_JSON, island: ISLAND_JSON, spotProfiles: LOCAL_PROFILES, context: context, entry: 'tab' });
+    assert.ok(tabReply.length > 0 && tabReply.length <= kb.MAX_REPLY_CHARS_TAB);
     assert.ok(reply.indexOf('婚礼堂') > -1, '兜底应带点位名: ' + reply);
     assert.strictEqual(/¥|￥|\d+\s*元/.test(reply), false, '兜底不应报价格');
   });
 
-  check('兜底直答：L2 命中用片区玩法（<=80 字）', function () {
+  check('兜底直答：L2 命中用片区玩法（mission <=80 / tab <=160）', function () {
     const context = buildCtx('南岸片值得去吗');
-    const reply = kb.buildFallbackReply({ question: '南岸片值得去吗', index: INDEX_JSON, island: ISLAND_JSON, spotProfiles: LOCAL_PROFILES, context: context });
-    assert.ok(reply.length > 0 && reply.length <= 80);
+    const reply = kb.buildFallbackReply({ question: '南岸片值得去吗', index: INDEX_JSON, island: ISLAND_JSON, spotProfiles: LOCAL_PROFILES, context: context, entry: 'mission' });
+    assert.ok(reply.length > 0 && reply.length <= kb.MAX_REPLY_CHARS_MISSION);
+    const tabReply = kb.buildFallbackReply({ question: '南岸片值得去吗', index: INDEX_JSON, island: ISLAND_JSON, spotProfiles: LOCAL_PROFILES, context: context, entry: 'tab' });
+    assert.ok(tabReply.length > 0 && tabReply.length <= kb.MAX_REPLY_CHARS_TAB);
     assert.ok(reply.indexOf('南岸片') > -1, '兜底应带片区名: ' + reply);
   });
 

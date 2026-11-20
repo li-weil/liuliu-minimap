@@ -10,7 +10,9 @@
 //   guideText    dongao-data/guide.md 文本（可空）
 
 const MAX_CONTEXT_CHARS = 1200;
-const MAX_REPLY_CHARS = 80;
+// 回复长度按入口取上限（单一真相源）：tab 页可以多说两句，记录页浮层保持简短。
+const MAX_REPLY_CHARS_TAB = 160;
+const MAX_REPLY_CHARS_MISSION = 80;
 const MAX_L0_CHARS = 300;
 const MAX_L1_CHARS = 500;
 const MAX_L2_CHARS = 200;
@@ -121,15 +123,15 @@ const TOILET_FALLBACK = '公共厕所的具体位置我还没实采，可以问�
 const NONE_FALLBACK = '这个我说不准，我只懂东澳岛的上岛、交通、吃住和点位；也可以问东澳岛游客服务中心。';
 
 const SYSTEM_PROMPT = [
-  '你是「遛遛」，东澳岛的本地导览助手，用第二人称回答游客关于这座岛的问题。',
-  '你只回答东澳岛相关的出行、点位、交通、吃饭、天气与安全问题；不扮演角色、不陪聊、不提供情感陪伴。',
+  '你是「遛遛」，东澳岛的本地导览助手；只回答东澳岛相关的问题（上岛、点位、交通、吃住、天气与安全），不扮演角色、不陪聊、不提供情感陪伴。',
+  '你是岛上的熟人，不是游客的朋友或伙伴：可以自称「遛遛」，但不说「陪你」「你的朋友」这类话。',
   '只依据【资料】里的内容回答，资料没有的不要猜。',
   '不报船班时刻、票价、电话、营业时间、房价；资料标注"待实采"的只能弱表述。',
-  '与东澳岛无关的问题，用一句话说明你只懂这座岛，并把话题带回岛上。',
-  '回复 <=80 字，口语，温暖，不用 emoji，不用列表，结尾不追问超过 1 个问题。',
+  '与东澳岛无关的问题，一句话说明你只懂这座岛，并把话题带回岛上。',
+  '一次说 1-3 句短句，像岛上熟人在指路：具体、短、有温度；不用 emoji，不用列表，不用 markdown，结尾最多追问 1 个问题。',
   '不知道就直说"这个我说不准"，并给一个下一步（问游客服务中心 / 看官方渠道 / 换个问题）。',
   '涉及危险动作、医疗、下水、攀爬，先给安全提醒。',
-  '只回一句话，不超过 80 字，不要 JSON、不要 markdown、不要用引号包裹整段话。',
+  '只输出回复本身，不要 JSON、不要 markdown、不要用引号包裹整段话。',
 ].join('\n');
 
 // === 基础工具 ===
@@ -144,10 +146,17 @@ function truncate(text, max) {
   return value.slice(0, max);
 }
 
-function clipReply(text) {
+// 分入口回复上限：mission（记录页浮层）=80 字，tab（问问遛遛页）=160 字；缺省 / 非法入口按 tab。
+function resolveReplyLimit(entry) {
+  return entry === 'mission' ? MAX_REPLY_CHARS_MISSION : MAX_REPLY_CHARS_TAB;
+}
+
+// 截断回复：按入口上限裁剪，超出时留一个省略号，长度仍不超过上限。
+function clipReply(text, entry) {
+  const limit = resolveReplyLimit(entry);
   const value = String(text === undefined || text === null ? '' : text).trim();
-  if (value.length <= MAX_REPLY_CHARS) return value;
-  return value.slice(0, MAX_REPLY_CHARS - 1) + '…';
+  if (value.length <= limit) return value;
+  return value.slice(0, limit - 1) + '…';
 }
 
 function capSection(title, body, max) {
@@ -167,6 +176,11 @@ function sanitizeText(text) {
     .replace(/[（(]\s*[）)]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+// 模型回复清洗 + 按入口截断：先去掉电话 / 营销标签，再按 entry 上限收口。
+function sanitizeReply(text, entry) {
+  return clipReply(sanitizeText(text), entry);
 }
 
 // === 实体 / 意图 ===
@@ -612,10 +626,10 @@ function parseJsonLoose(text) {
   return null;
 }
 
-function parseModelReply(text) {
+function parseModelReply(text, entry) {
   const parsed = parseJsonLoose(stripCodeFence(text));
   if (!parsed) return null;
-  const reply = truncate(String(parsed.reply === undefined || parsed.reply === null ? '' : parsed.reply).trim(), MAX_REPLY_CHARS - 1);
+  const reply = truncate(String(parsed.reply === undefined || parsed.reply === null ? '' : parsed.reply).trim(), resolveReplyLimit(entry) - 1);
   if (!reply) return null;
   const confidence = ['high', 'medium', 'low'].indexOf(parsed.confidence) > -1 ? parsed.confidence : 'low';
   let signal = null;
@@ -768,13 +782,15 @@ function buildPrompt(options) {
     scene += '。请围绕这一站回答。';
     parts.push('', '【当前场景】', scene);
   }
+  const replyLimit = resolveReplyLimit(entry);
   parts.push('', '【用户问题】', question || '（空）', '', '【输出要求】');
   parts.push('1. 只依据【资料】回答，资料没有的不猜；不知道就直说"这个我说不准"并给一个下一步；');
-  parts.push('2. 一句话，不超过 80 字，口语、温暖；不用 emoji，不用列表，结尾最多追问 1 个问题；');
-  parts.push('3. 不报船班时刻、票价、电话、营业时间、房价；资料标注"待实采"的只弱表述；');
-  parts.push('4. 涉及危险动作、医疗、下水、攀爬，先给安全提醒；');
-  parts.push('5. 与东澳岛无关的问题，一句话说明你只懂这座岛，把话题带回岛上；');
-  parts.push('6. 只回一句话，不超过 80 字，不要 JSON、不要 markdown、不要用引号包裹整段话。');
+  parts.push('2. 一次 1-3 句短句，像岛上熟人在指路：具体、短、有温度；全文不超过 ' + replyLimit + ' 字；');
+  parts.push('3. 不用 emoji，不用列表，不用 markdown，结尾最多追问 1 个问题；');
+  parts.push('4. 不报船班时刻、票价、电话、营业时间、房价；资料标注"待实采"的只弱表述；');
+  parts.push('5. 涉及危险动作、医疗、下水、攀爬，先给安全提醒；');
+  parts.push('6. 与东澳岛无关的问题，一句话说明你只懂这座岛，把话题带回岛上；');
+  parts.push('7. 只输出回复本身，不要 JSON、不要 markdown、不要用引号包裹整段话。');
   return { systemPrompt: SYSTEM_PROMPT, userPrompt: parts.join('\n') };
 }
 
@@ -815,15 +831,16 @@ function buildFallbackReply(options) {
   const spotProfiles = isPlainObject(opts.spotProfiles) ? opts.spotProfiles : {};
   const question = String(opts.question || '').trim();
   const context = isPlainObject(opts.context) ? opts.context : {};
+  const entry = opts.entry;
   const entities = extractEntities(question, index);
   const intents = Array.isArray(context.intents) ? context.intents : entities.intents;
   const gaps = Array.isArray(context.gaps) ? context.gaps : collectGapFields(island, intents);
 
-  if (gaps.indexOf('ferry') > -1 || intents.indexOf('ferry') > -1) return clipReply(FERRY_FALLBACK);
-  if (gaps.indexOf('emergencyHotline') > -1) return clipReply(EMERGENCY_FALLBACK);
-  if (gaps.indexOf('toilets') > -1) return clipReply(TOILET_FALLBACK);
+  if (gaps.indexOf('ferry') > -1 || intents.indexOf('ferry') > -1) return clipReply(FERRY_FALLBACK, entry);
+  if (gaps.indexOf('emergencyHotline') > -1) return clipReply(EMERGENCY_FALLBACK, entry);
+  if (gaps.indexOf('toilets') > -1) return clipReply(TOILET_FALLBACK, entry);
   // 上下文判定"全空"时直接给"说不准 + 下一步"，不要硬凑岛级常识。
-  if (context.hit === 'none') return clipReply(NONE_FALLBACK);
+  if (context.hit === 'none') return clipReply(NONE_FALLBACK, entry);
 
   const spotNames = [];
   const missionSpot = String(opts.spotName || '').trim();
@@ -833,7 +850,7 @@ function buildFallbackReply(options) {
     const profile = spotProfiles[spotNames[i]];
     if (!profile || typeof profile !== 'object') continue;
     const reply = composeSpotFallback(spotNames[i], profile);
-    if (reply) return clipReply(reply);
+    if (reply) return clipReply(reply, entry);
   }
 
   const areaNames = entities.areas.slice();
@@ -845,7 +862,7 @@ function buildFallbackReply(options) {
     const area = findArea(index, areaNames[i]);
     if (!area) continue;
     const reply = composeAreaFallback(area);
-    if (reply) return clipReply(reply);
+    if (reply) return clipReply(reply, entry);
   }
 
   if (island) {
@@ -856,15 +873,18 @@ function buildFallbackReply(options) {
       itemLimit = 1;
     }
     const items = collectIslandItems(island, sections, gaps, itemLimit);
-    if (items.length) return clipReply('岛上大概是这样：' + items[0].text + '。');
+    if (items.length) return clipReply('岛上大概是这样：' + items[0].text + '。', entry);
   }
 
-  return clipReply(NONE_FALLBACK);
+  return clipReply(NONE_FALLBACK, entry);
 }
 
 module.exports = {
   MAX_CONTEXT_CHARS: MAX_CONTEXT_CHARS,
-  MAX_REPLY_CHARS: MAX_REPLY_CHARS,
+  MAX_REPLY_CHARS_TAB: MAX_REPLY_CHARS_TAB,
+  MAX_REPLY_CHARS_MISSION: MAX_REPLY_CHARS_MISSION,
+  resolveReplyLimit: resolveReplyLimit,
+  clipReply: clipReply,
   SIGNAL_NEEDS: SIGNAL_NEEDS,
   SYSTEM_PROMPT: SYSTEM_PROMPT,
   extractEntities: extractEntities,
@@ -875,6 +895,7 @@ module.exports = {
   buildProfileLine: buildProfileLine,
   parseModelReply: parseModelReply,
   sanitizeText: sanitizeText,
+  sanitizeReply: sanitizeReply,
   confidenceFromHit: confidenceFromHit,
   resolveConfidence: resolveConfidence,
   detectSignal: detectSignal,

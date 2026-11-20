@@ -1,7 +1,7 @@
 <view class="page-shell chat-page">
   <!-- 手账页眉：手写标题 + 页码 + 缝线（纯展示，装饰不吃点击） -->
   <view class="chat-pagehead j-pagehead">
-    <view class="chat-title m4-hand">问小猫66</view>
+    <view class="chat-title m4-hand">问问遛遛</view>
     <view class="j-pagehead-meta">
       <image class="chat-page-deco" src="/assets/stickers/gull.png" mode="aspectFit"></image>
       <text class="chat-page-no">P.02</text>

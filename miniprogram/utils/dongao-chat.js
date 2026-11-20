@@ -8,11 +8,11 @@ const CHAT_STORAGE_KEY = 'dongao_chat_v1';
 const MAX_STORED_MESSAGES = 30;
 const MAX_REQUEST_MESSAGES = 8;
 const MAX_INPUT_CHARS = 120;
-// 单条存储内容上限：用户输入 120 字、模型回复 ≤80 字，240 字留给历史脏数据，
-// 不让一条坏字段把 storage 撑大。
-const MAX_STORED_CONTENT_CHARS = 240;
-// 合规口径：不用第一人称自称小猫（会被判到「拟人化互动」类目）；手账简约版只留一句能问什么。
-const WELCOME_TEXT = '船班、吃饭、怎么走、哪里看日落，都可以问。';
+// 单条存储内容上限：用户输入 ≤120 字、模型回复 tab ≤160 字 / mission ≤80 字，
+// 400 字够放一条 160 字回复加历史脏数据，又不让一条坏字段把 storage 撑大。
+const MAX_STORED_CONTENT_CHARS = 400;
+// IP 口径：欢迎语由「遛遛」自己开口，只说岛上能问什么；不自称朋友/伙伴，不写陪聊、陪伴。
+const WELCOME_TEXT = '我是遛遛，岛上的船、路和吃的，都可以问我。';
 const ROLE_USER = 'user';
 const ROLE_ASSISTANT = 'assistant';
 

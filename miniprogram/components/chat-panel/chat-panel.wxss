@@ -1,4 +1,4 @@
-/* chat-panel：手账质感版（双入口共用）。
+/* chat-panel：手账质感版（双入口共用）：顶部一条品牌行（头像 + 「遛遛」），
    tab = 页眉下的对话区；mission = 底部纸面板（纸纹 + 顶部一条和纸胶带）。
    组件样式隔离拿不到全局 .j-* 类，纸 / 胶带 / 横线都在这里用同款 CSS 复刻；
    var(--j-paper-card) / var(--j-paper-note) 是 page 上定义的纸纹变量，组件里可直接继承使用。
@@ -74,26 +74,54 @@
   z-index: 5;
 }
 
-/* mission 面板头：一行手写标题 + 关闭 */
-.chat-head {
+/* 品牌行（双入口共用）：头像 + 「遛遛」+ 一行导览说明；mission 入口右侧再补关闭按钮 */
+.chat-brand {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-shrink: 0;
-  padding: 0 0 24rpx;
+  min-width: 0;
+  padding: 0 0 22rpx;
 }
 
-.chat-head-title {
+.chat-brand-avatar {
+  flex: none;
+  width: 72rpx;
+  height: 72rpx;
+  margin-right: 16rpx;
+  box-sizing: border-box;
+  border: 1rpx solid rgba(201, 183, 149, 0.7);
+  border-radius: 50%;
+  background: var(--m4-paper-deep, #f7f1e4);
+}
+
+.chat-brand-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   flex: 1;
   min-width: 0;
+}
+
+.chat-brand-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--m4-hand, "ZCOOL KuaiLe", "KaiTi", "STKaiti", cursive);
-  font-size: 38rpx;
+  font-size: 36rpx;
+  line-height: 1.3;
+  letter-spacing: 2rpx;
+  color: var(--m4-ink, #171310);
+}
+
+.chat-brand-sub {
+  margin-top: 2rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 20rpx;
   line-height: 1.4;
   letter-spacing: 1rpx;
-  color: var(--m4-ink, #171310);
+  color: var(--m4-ink-3, #9a9082);
 }
 
 .chat-close {
@@ -121,10 +149,10 @@
 }
 
 .chat-panel-tab .chat-messages {
-  /* 撑满首屏：100vh 里扣掉页眉 + 输入区 + 声明 + 页面留白（约 406rpx），
-     输入区就落在 tabBar 上方，像一页写满格线的纸；屏幕再矮也有 520rpx 可滚。 */
-  height: calc(100vh - 406rpx);
-  min-height: 520rpx;
+  /* 撑满首屏：100vh 里扣掉页眉 + 品牌行 + 输入区 + 声明 + 页面留白（约 500rpx），
+     输入区就落在 tabBar 上方，像一页写满格线的纸；屏幕再矮也有 380rpx 可滚。 */
+  height: calc(100vh - 500rpx);
+  min-height: 380rpx;
 }
 
 .chat-panel-mission .chat-messages {

@@ -108,6 +108,25 @@ async function loadCorpus(question, contextSpotName) {
   };
 }
 
+// === 云端画像兜底（M1：画像上云后，客户端没带画像时按 OPENID 读一次） ===
+// 只读 userProfiles，7 天内有效；集合不存在 / 无权限一律静默降级，不影响回答。
+const PROFILE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+async function loadCloudProfile(openid) {
+  if (!openid) return null;
+  try {
+    const res = await db.collection('userProfiles').where({ _openid: openid }).limit(1).get();
+    const doc = res && res.data && res.data[0];
+    if (!doc) return null;
+    const answeredAt = Number(doc.answeredAt) || 0;
+    if (!answeredAt || Date.now() - answeredAt > PROFILE_TTL_MS) return null;
+    return doc;
+  } catch (error) {
+    console.warn('[dongaoChat] cloud profile skipped:', error && error.message);
+    return null;
+  }
+}
+
 // === 限流：users 集合按天计数（_id = openid，与 syncUser 一致），日期用中国时区 ===
 
 function pad2(value) {
@@ -237,11 +256,13 @@ function normalizeInput(event) {
 
 // === 出参统一收口：任何分支都带齐必填字段 ===
 
+// 回复长度按入口收口：entry=mission 80 字，其余（tab）160 字；上限只在 kb.resolveReplyLimit 一处定义。
 function buildResult(reply, extras) {
   const extra = extras || {};
+  const replyLimit = kb.resolveReplyLimit(extra.entry);
   const signal = extra.signal && extra.signal.need ? { need: extra.signal.need, delta: 1 } : null;
   const result = {
-    reply: String(reply === undefined || reply === null ? '' : reply).slice(0, kb.MAX_REPLY_CHARS),
+    reply: String(reply === undefined || reply === null ? '' : reply).slice(0, replyLimit),
     confidence: ['high', 'medium', 'low'].indexOf(extra.confidence) > -1 ? extra.confidence : 'low',
     signal: signal,
     sources: Array.isArray(extra.sources) ? extra.sources.slice(0, 4) : [],
@@ -257,14 +278,23 @@ function buildResult(reply, extras) {
 
 exports.main = async function main(event) {
   let used = null;
+  // 缺省入口按 tab；normalizeInput 会把 event.context.entry 收敛成 tab / mission。
+  let entry = 'tab';
   try {
     const wxContext = cloud.getWXContext() || {};
     const openid = String(wxContext.OPENID || '').trim();
     const input = normalizeInput(event);
+    entry = input.context.entry;
+
+    // 客户端没带画像（还没答过题 / 换设备后本地为空）：按 OPENID 从云端补一次。
+    if (!input.context.profile && openid) {
+      const cloudProfile = await loadCloudProfile(openid);
+      input.context.profile = kb.normalizeProfile(cloudProfile);
+    }
 
     // 空消息：给一句引导，不限流、不调模型（合同 §1.2）
     if (!input.question) {
-      return buildResult(GUIDANCE_REPLY, { confidence: 'low', fallback: false, provider: 'none' });
+      return buildResult(GUIDANCE_REPLY, { entry: entry, confidence: 'low', fallback: false, provider: 'none' });
     }
 
     // 限流：无 OPENID（控制台 / CLI 调用）跳过
@@ -272,6 +302,7 @@ exports.main = async function main(event) {
       const quota = await consumeDailyQuota(openid);
       if (!quota.allowed) {
         return buildResult(RATE_LIMIT_REPLY, {
+          entry: entry,
           confidence: 'low',
           fallback: false,
           provider: 'none',
@@ -285,7 +316,7 @@ exports.main = async function main(event) {
     // 用户输入先过内容安全
     const inputSafe = await isContentSafe(input.question);
     if (!inputSafe) {
-      return buildResult(SAFE_REPLY, { confidence: 'low', fallback: true, provider: 'none', used: used });
+      return buildResult(SAFE_REPLY, { entry: entry, confidence: 'low', fallback: true, provider: 'none', used: used });
     }
 
     // 知识库检索 + 上下文拼装
@@ -328,14 +359,15 @@ exports.main = async function main(event) {
       let replyText = String(llmResult.text).trim();
       // DeepSeek 直连分支保留 JSON 容错；云开发分支按纯文本处理
       if (llmResult.provider === 'deepseek') {
-        const parsed = kb.parseModelReply(replyText);
+        const parsed = kb.parseModelReply(replyText, entry);
         if (parsed) replyText = parsed.reply;
       }
-      replyText = kb.sanitizeText(replyText).slice(0, kb.MAX_REPLY_CHARS);
+      replyText = kb.sanitizeReply(replyText, entry);
       if (replyText) {
         const replySafe = await isContentSafe(replyText);
         if (replySafe) {
           return buildResult(replyText, {
+            entry: entry,
             confidence: confidence,
             signal: signal,
             sources: context.sources,
@@ -359,8 +391,10 @@ exports.main = async function main(event) {
       spotProfiles: corpus.spotProfiles,
       context: context,
       spotName: input.context.spotName,
+      entry: entry,
     });
     return buildResult(fallbackReply, {
+      entry: entry,
       confidence: confidence,
       signal: signal,
       sources: context.sources,
@@ -370,8 +404,9 @@ exports.main = async function main(event) {
     });
   } catch (error) {
     console.error('[dongaoChat] unexpected error:', error && error.message);
-    const fallbackReply = kb.buildFallbackReply({});
+    const fallbackReply = kb.buildFallbackReply({ entry: entry });
     return buildResult(fallbackReply, {
+      entry: entry,
       confidence: 'low',
       fallback: true,
       provider: 'fallback',
