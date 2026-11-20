@@ -8,6 +8,7 @@ const cloud = require('wx-server-sdk');
 const fileConfig = require('./config');
 const kb = require('./kb');
 const llm = require('./llm');
+const corpusFull = require('./corpus-full');
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV, timeout: 60000 });
 const db = cloud.database();
@@ -15,6 +16,8 @@ const db = cloud.database();
 const CLOUD_FILE_ROOT = 'cloud://cloud1-2gdui7md5af99e5c.636c-cloud1-2gdui7md5af99e5c-1418723303/';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const DAILY_LIMIT = 60;
+// 全量语料模式（demo）：默认开；设 DONGAO_CHAT_FULL_CORPUS=0 回滚到关键词切片检索。
+const FULL_CORPUS = String(process.env.DONGAO_CHAT_FULL_CORPUS || '1') !== '0';
 const MAX_REQUEST_MESSAGES = 8;
 const MAX_MESSAGE_CHARS = 2000;
 const MAX_SEC_CHECK_CHARS = 2000;
@@ -259,7 +262,9 @@ function normalizeInput(event) {
 // 回复长度按入口收口：entry=mission 80 字，其余（tab）160 字；上限只在 kb.resolveReplyLimit 一处定义。
 function buildResult(reply, extras) {
   const extra = extras || {};
-  const replyLimit = kb.resolveReplyLimit(extra.entry);
+  const replyLimit = Number.isFinite(extra.replyLimit) && extra.replyLimit > 0
+    ? extra.replyLimit
+    : kb.resolveReplyLimit(extra.entry);
   const signal = extra.signal && extra.signal.need ? { need: extra.signal.need, delta: 1 } : null;
   const result = {
     reply: String(reply === undefined || reply === null ? '' : reply).slice(0, replyLimit),
@@ -341,20 +346,45 @@ exports.main = async function main(event) {
     const history = input.messages.length && input.messages[input.messages.length - 1].role === 'user'
       ? input.messages.slice(0, -1)
       : input.messages;
-    const prompt = kb.buildPrompt({
-      question: input.question,
-      context: context,
-      messages: history,
-      profile: input.context.profile,
-      entry: input.context.entry,
-      spotName: input.context.spotName,
-      mission: input.context.mission,
-    });
+    const prompt = FULL_CORPUS
+      ? kb.buildFullPrompt({
+          question: input.question,
+          corpusText: corpusFull.text,
+          envText: kb.buildEnvironmentText(corpus.weather, corpus.tide, Date.now()),
+          messages: history,
+          profile: input.context.profile,
+          entry: input.context.entry,
+          spotName: input.context.spotName,
+          mission: input.context.mission,
+        })
+      : kb.buildPrompt({
+          question: input.question,
+          context: context,
+          messages: history,
+          profile: input.context.profile,
+          entry: input.context.entry,
+          spotName: input.context.spotName,
+          mission: input.context.mission,
+        });
+    const replyLimit = Number.isFinite(prompt.replyLimit) && prompt.replyLimit > 0
+      ? prompt.replyLimit
+      : kb.resolveReplyLimit(entry);
+    const llmStartedAt = Date.now();
     const llmResult = await llm.generate({
       systemPrompt: prompt.systemPrompt,
       userPrompt: prompt.userPrompt,
       timeoutMs: REQUEST_TIMEOUT_MS,
     });
+    // 计时日志：全量语料把输入从 ~1k 拉到 ~6k 字，需要看住「输入 / 输出」各占多少延迟。
+    console.log(
+      '[dongaoChat] llm provider=' + (llmResult && llmResult.provider) +
+      ' model=' + (llmResult && llmResult.model) +
+      ' ms=' + (Date.now() - llmStartedAt) +
+      ' promptChars=' + prompt.userPrompt.length +
+      ' plan=' + (prompt.plan === true) +
+      ' replyChars=' + String((llmResult && llmResult.text) || '').length +
+      ' usage=' + JSON.stringify((llmResult && llmResult.usage) || null)
+    );
     if (llmResult && llmResult.text) {
       let replyText = String(llmResult.text).trim();
       // DeepSeek 直连分支保留 JSON 容错；云开发分支按纯文本处理
@@ -362,19 +392,40 @@ exports.main = async function main(event) {
         const parsed = kb.parseModelReply(replyText, entry);
         if (parsed) replyText = parsed.reply;
       }
-      replyText = kb.sanitizeReply(replyText, entry);
+      replyText = kb.sanitizeReply(replyText, entry, replyLimit);
       if (replyText) {
         const replySafe = await isContentSafe(replyText);
         if (replySafe) {
+          // 全量语料模式没有「命中了哪一层」的概念：改看回复有没有落到语料的点位/片区上，
+          // 命到实体才算 high；讲到船班/厕所/电话这类缺口时再降一档（沿用 resolveConfidence）。
+          let usedConfidence = confidence;
+          let usedSources = context.sources;
+          if (FULL_CORPUS) {
+            const cited = kb.extractEntities(replyText, corpus.index);
+            const asked = kb.extractEntities(input.question, corpus.index);
+            const replyNames = cited.spots.concat(cited.areas);
+            // 记录页浮层是「人就在这个点位」的场景，当前点位算作答里说到的点。
+            const missionSpot = String(input.context.spotName || '').trim();
+            if (missionSpot && replyNames.indexOf(missionSpot) < 0) replyNames.unshift(missionSpot);
+            // 出处 = 答里说到的点 + 问里点名的点（问到的点位一定被资料覆盖，才算可追溯）。
+            const sourceNames = replyNames.slice();
+            asked.spots.concat(asked.areas).forEach(function (name) {
+              if (sourceNames.indexOf(name) < 0) sourceNames.push(name);
+            });
+            usedSources = sourceNames.slice(0, 4);
+            // confidence 仍按「答里有没有落到语料实体」判，问到的点不算，避免答非所问也标高。
+            usedConfidence = kb.resolveConfidence(replyNames.length ? 'L1' : 'L2', context.gaps);
+          }
           return buildResult(replyText, {
             entry: entry,
-            confidence: confidence,
+            confidence: usedConfidence,
             signal: signal,
-            sources: context.sources,
+            sources: usedSources,
             fallback: false,
             provider: llmResult.provider,
             model: llmResult.model,
             used: used,
+            replyLimit: replyLimit,
           });
         }
         console.warn('[dongaoChat] model reply rejected by msgSecCheck, fallback');
@@ -401,6 +452,7 @@ exports.main = async function main(event) {
       fallback: true,
       provider: 'fallback',
       used: used,
+      replyLimit: replyLimit,
     });
   } catch (error) {
     console.error('[dongaoChat] unexpected error:', error && error.message);

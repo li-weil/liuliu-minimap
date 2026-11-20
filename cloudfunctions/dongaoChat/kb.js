@@ -151,12 +151,17 @@ function resolveReplyLimit(entry) {
   return entry === 'mission' ? MAX_REPLY_CHARS_MISSION : MAX_REPLY_CHARS_TAB;
 }
 
-// 截断回复：按入口上限裁剪，超出时留一个省略号，长度仍不超过上限。
-function clipReply(text, entry) {
-  const limit = resolveReplyLimit(entry);
+// 截断到指定字数，超出时留一个省略号，长度仍不超过上限；limit 非法时原样返回。
+function clipTo(text, limit) {
   const value = String(text === undefined || text === null ? '' : text).trim();
-  if (value.length <= limit) return value;
-  return value.slice(0, limit - 1) + '…';
+  const max = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 0;
+  if (!max || value.length <= max) return value;
+  return value.slice(0, max - 1) + '…';
+}
+
+// 截断回复：按入口上限裁剪。
+function clipReply(text, entry) {
+  return clipTo(text, resolveReplyLimit(entry));
 }
 
 function capSection(title, body, max) {
@@ -178,9 +183,11 @@ function sanitizeText(text) {
     .trim();
 }
 
-// 模型回复清洗 + 按入口截断：先去掉电话 / 营销标签，再按 entry 上限收口。
-function sanitizeReply(text, entry) {
-  return clipReply(sanitizeText(text), entry);
+// 模型回复清洗 + 按上限截断：先去掉电话 / 营销标签，再收口。
+// limitOverride 只由「全量语料 + 行程类问题」传入（见 buildFullPrompt）；老调用点两参数行为不变。
+function sanitizeReply(text, entry, limitOverride) {
+  const limit = Number.isFinite(limitOverride) && limitOverride > 0 ? limitOverride : resolveReplyLimit(entry);
+  return clipTo(sanitizeText(text), limit);
 }
 
 // === 实体 / 意图 ===
@@ -794,6 +801,88 @@ function buildPrompt(options) {
   return { systemPrompt: SYSTEM_PROMPT, userPrompt: parts.join('\n') };
 }
 
+// === 全量语料模式（demo）：不按意图切片检索，整份资料进上下文，模型自己组合 ===
+
+// 排行程类问题：词表只决定「输出规格」（要不要按天给动线），不再决定给哪些材料。
+const PLAN_KEYWORDS = ['怎么排', '怎么安排', '行程', '规划', '两天', '一日', '半天', '半日', '几天', '过夜', '住一晚', '动线', '路线怎么走', '先去哪', '后去哪'];
+const PLAN_REPLY_LIMIT_TAB = 300;
+const PLAN_REPLY_LIMIT_MISSION = 140;
+
+function detectPlan(question) {
+  const text = String(question || '');
+  for (let i = 0; i < PLAN_KEYWORDS.length; i += 1) {
+    if (text.indexOf(PLAN_KEYWORDS[i]) > -1) return true;
+  }
+  // 「2天1晚」「两天一夜」「3日」这类带数量的问法
+  return /(?:\d|[一二两三四五])\s*[天日]/.test(text);
+}
+
+function resolvePlanLimit(entry) {
+  return entry === 'mission' ? PLAN_REPLY_LIMIT_MISSION : PLAN_REPLY_LIMIT_TAB;
+}
+
+const SYSTEM_PROMPT_FULL = [
+  '你是「遛遛」，东澳岛的本地导览助手；只回答东澳岛相关的问题（上岛、点位、交通、吃住、天气与安全），不扮演角色、不陪聊、不提供情感陪伴。',
+  '你是岛上的熟人，不是游客的朋友或伙伴：可以自称「遛遛」，但不说「陪你」「你的朋友」这类话。',
+  '【资料】里是这座岛已采集的全部内容，不再按关键词切片：你可以自己挑选、串联、组合，像本地人一样给出成形的安排。',
+  '只用【资料】里的事实，不猜、不补、不推算；资料没写的（船班时刻、票价、岛上电话、厕所位置、营业时间、房价）一律说没收录，并给下一步。',
+  '不用 emoji，不用列表符号，不用 markdown，不要换行。',
+  '涉及危险动作、医疗、下水、攀爬，先给安全提醒。',
+  '只输出回复本身。',
+].join('\n');
+
+// 全量语料 + 分档输出要求：资料整份进上下文，输出规格由「是不是排行程」决定。
+function buildFullPrompt(options) {
+  const opts = options || {};
+  const question = String(opts.question || '').trim();
+  const entry = opts.entry === 'mission' ? 'mission' : 'tab';
+  const corpusText = String(opts.corpusText || '').trim();
+  const plan = detectPlan(question);
+  const replyLimit = plan ? resolvePlanLimit(entry) : resolveReplyLimit(entry);
+
+  const messages = Array.isArray(opts.messages) ? opts.messages.slice(-MAX_HISTORY_MESSAGES) : [];
+  const historyLines = [];
+  messages.forEach(function (item) {
+    if (!item || typeof item !== 'object') return;
+    const role = item.role === 'assistant' ? '遛遛' : (item.role === 'user' ? '游客' : '');
+    const content = truncate(String(item.content === undefined || item.content === null ? '' : item.content).trim(), MAX_HISTORY_CHARS);
+    if (role && content) historyLines.push(role + '：' + content);
+  });
+
+  const parts = ['【资料】东澳岛已采集的全部内容（整份给你，自由组合，不用逐条引用）', corpusText || '（语料为空）'];
+  const envText = String(opts.envText || '').trim();
+  if (envText) parts.push('', '【此刻环境】', truncate(envText, MAX_ENV_CHARS));
+  if (historyLines.length) parts.push('', '【最近对话】', historyLines.join('\n'));
+  const profileLine = buildProfileLine(opts.profile);
+  if (profileLine) parts.push('', '【游客画像】', profileLine);
+  const spotName = String(opts.spotName || '').trim();
+  const mission = String(opts.mission || '').trim();
+  if (entry === 'mission' && (spotName || mission)) {
+    let scene = '用户正在';
+    if (spotName) scene += '「' + spotName + '」附近';
+    if (mission) scene += '，当前任务是「' + mission + '」';
+    scene += '。请围绕这一站回答。';
+    parts.push('', '【当前场景】', scene);
+  }
+
+  parts.push('', '【用户问题】', question || '（空）', '', '【输出要求】');
+  parts.push('1. 只用【资料】里的事实：不猜、不补、不编时间与价格；船班时刻、票价、岛上电话、厕所位置、营业时间、房价没采集，问到就直说没收录，并给游客服务中心或官方渠道；');
+  if (plan) {
+    // 软上限比硬上限低 40 字：让模型自己收尾，避免被 sanitizeReply 拦腰截断。
+    parts.push('2. 这题在排行程：按天给动线，用「第一天……；第二天……」这样的句子，每天挑 2-3 个点位，写清顺路顺序、大概停留时长或最佳时段，能安排吃饭就带一句；全文不超过 ' + Math.max(80, replyLimit - 40) + ' 字，结尾要说完才算完整；');
+    parts.push('3. 不要换行、不要列表符号、不要编号，段与段之间用分号连接；');
+  } else {
+    parts.push('2. 一次 1-3 句短句，像岛上熟人在指路：具体、短、有温度；全文不超过 ' + replyLimit + ' 字；');
+    parts.push('3. 不用 emoji，不用列表，不用 markdown，结尾最多追问 1 个问题；');
+  }
+  parts.push('4. 可以自称「遛遛」；不写「陪你」「你的朋友」「陪伴」；');
+  parts.push('5. 涉及危险动作、医疗、下水、攀爬、暴雨台风，先给安全提醒；');
+  parts.push('6. 与东澳岛无关的问题，一句话说明你只懂这座岛，把话题带回岛上；');
+  parts.push('7. 只输出回复本身，不要 JSON、不要 markdown、不要用引号包裹整段话。');
+  parts.push('8. 不要把两个点位说成同一个地方；资料没写相邻关系就只说「同一片区」，不编距离和分钟数。');
+  return { systemPrompt: SYSTEM_PROMPT_FULL, userPrompt: parts.join('\n'), plan: plan, replyLimit: replyLimit };
+}
+
 // === 兜底直答（模型故障 / 无 key / 超时 / 空回复时用） ===
 
 function composeSpotFallback(name, profile) {
@@ -890,6 +979,12 @@ module.exports = {
   extractEntities: extractEntities,
   buildContext: buildContext,
   buildPrompt: buildPrompt,
+  buildFullPrompt: buildFullPrompt,
+  detectPlan: detectPlan,
+  resolvePlanLimit: resolvePlanLimit,
+  PLAN_REPLY_LIMIT_TAB: PLAN_REPLY_LIMIT_TAB,
+  buildEnvironmentText: buildEnvironmentText,
+  clipTo: clipTo,
   buildFallbackReply: buildFallbackReply,
   normalizeProfile: normalizeProfile,
   buildProfileLine: buildProfileLine,

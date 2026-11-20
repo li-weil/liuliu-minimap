@@ -141,7 +141,9 @@
 
 - 双入口共用同一个面板组件：`entry="tab"` 是内联卡片（无遮罩、无关闭），`entry="mission"` 是固定遮罩 + 76vh 底部面板；消息区 / 输入区只有一份 `<template>`，不要写两套。
 - 网络只走 `services/chat.js` → `services/api.js` 的 `dongaoChat`（仅云开发分支）；组件里不要直接 `wx.cloud.callFunction`。
-- 回复是纯文本，长度按入口：tab 内联 ≤160 字（1–3 句短句），记录页浮层 ≤80 字；唯一真相源是 `kb.js` 的 `resolveReplyLimit(entry)`，不要在组件里另写一套。
+- 回复是纯文本，长度分档：普通问题 tab ≤160 字（1–3 句短句）/ 记录页浮层 ≤80 字；**排行程问题**（`kb.detectPlan` 判定）tab ≤300 字、浮层 ≤140 字，走「第一天……；第二天……」的句子、不换行不用列表。唯一真相源是 `kb.js` 的 `resolveReplyLimit(entry)` 与 `resolvePlanLimit(entry)`，不要在组件里另写一套。
+- 对话默认走**全量语料模式**：`corpus-full.js`（由 `scripts/build_dongao_chat_corpus.js` 从 `东澳岛/data/corpus/` 生成，别手改）整份进上下文，模型自己挑材料组合；`INTENT_RULES` / `buildContext` 只服务兜底直答与 gap 口径。改语料改源文件后重跑生成脚本并重新部署。回滚开关 `DONGAO_CHAT_FULL_CORPUS=0`。
+- 模型主用 `hy3`，备用 `hy4-flash`：hy4-flash 是推理模型（实测先烧约 6800 个推理 token、单次 37–55s），不要把它改回主模型。
 - IP 口径：可以自称「遛遛」、用温暖短句，但不写「陪你」「你的朋友」「陪伴 / 陪聊」，不演角色、不用 emoji / 列表；`confidence` 与画像 `signal` 由云函数 `kb.js` 规则产出，不要让模型自由给 JSON。
 - 失败要回滚未答上的提问、把文本放回输入框并提示「岛上信号有点弱，再试一次」；限流提示不许出现错误码；按钮尺寸在 sending / disabled 之间不能跳。
 - 底部固定「回复由 AI 生成，仅供参考」（类目硬要求）；文案不写陪聊 / 陪伴，避免「拟人化互动」类目。

@@ -1,7 +1,7 @@
 {
   "provider": "cloudbase",
-  "model": "hy4-flash",
-  "fallbackModel": "hy3",
+  "model": "hy3",
+  "fallbackModel": "hy4-flash",
   "allowDirectProvider": false,
   "apiKey": "",
   "baseUrl": "https://api.deepseek.com",

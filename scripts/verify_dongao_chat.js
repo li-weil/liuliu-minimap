@@ -176,7 +176,7 @@ const fakeCloud = {
           generateText: async function (input, options) {
             aiState.generateCalls.push({ group: group, model: input && input.model, options: options });
             if (aiState.mode === 'generateThrows') throw new Error('generate_failed');
-            if (aiState.mode === 'hy4Throws' && input && input.model === 'hy4-flash') throw new Error('model_not_found');
+            if (aiState.mode === 'primaryThrows' && input && input.model === 'hy3') throw new Error('model_not_found');
             if (aiState.mode === 'emptyText') return { text: '', usage: null };
             return { text: aiState.text, usage: { total_tokens: 12 } };
           },
@@ -382,8 +382,8 @@ function assertShape(result) {
     assert.strictEqual(pkg.dependencies['wx-server-sdk'], '4.0.2');
     const cfg = JSON.parse(fs.readFileSync(path.join(CHAT_DIR, 'config.json'), 'utf8'));
     assert.strictEqual(cfg.provider, 'cloudbase');
-    assert.strictEqual(cfg.model, 'hy4-flash');
-    assert.strictEqual(cfg.fallbackModel, 'hy3');
+    assert.strictEqual(cfg.model, 'hy3');
+    assert.strictEqual(cfg.fallbackModel, 'hy4-flash');
     assert.strictEqual(cfg.allowDirectProvider, false);
     assert.strictEqual(cfg.apiKey, '');
     assert.strictEqual(cfg.timeoutMs, 12000);
@@ -732,37 +732,37 @@ function assertShape(result) {
     assertShape(result);
     assert.strictEqual(result.fallback, false);
     assert.strictEqual(result.provider, 'cloudbase');
-    assert.strictEqual(result.model, 'hy4-flash');
+    assert.strictEqual(result.model, 'hy3');
     assert.strictEqual(result.reply, aiState.text);
     assert.strictEqual(result.confidence, 'high', 'L1 命中 confidence 应为 high');
     assert.ok(result.sources.indexOf('婚礼堂') > -1, 'sources 应带婚礼堂');
     assert.strictEqual(httpsState.requests, 0, '云开发分支不应发 https 请求');
     assert.deepStrictEqual(aiState.createCalls, ['cloudbase']);
-    assert.strictEqual(aiState.generateCalls[0].model, 'hy4-flash');
+    assert.strictEqual(aiState.generateCalls[0].model, 'hy3');
     assert.strictEqual(aiState.generateCalls[0].options.timeout, 12000, '请求级超时应为 12000ms');
     assert.strictEqual(result.used, 1);
   });
 
-  await checkAsync('§1.6.4 主模型失败 → 同组 hy3', async function () {
+  await checkAsync('§1.6.4 主模型失败 → 同组备用模型', async function () {
     resetAll();
-    resetAi('hy4Throws');
+    resetAi('primaryThrows');
     const result = await ask('婚礼堂几点拍照最好看');
     assertShape(result);
     assert.strictEqual(result.fallback, false);
     assert.strictEqual(result.provider, 'cloudbase');
-    assert.strictEqual(result.model, 'hy3');
-    assert.deepStrictEqual(aiState.generateCalls.map(function (item) { return item.model; }), ['hy4-flash', 'hy3']);
+    assert.strictEqual(result.model, 'hy4-flash');
+    assert.deepStrictEqual(aiState.generateCalls.map(function (item) { return item.model; }), ['hy3', 'hy4-flash']);
     assert.deepStrictEqual(aiState.createCalls, ['cloudbase', 'cloudbase']);
   });
 
-  await checkAsync('§1.6.4 cloudbase 分组抛错 → hunyuan-v3/hy3', async function () {
+  await checkAsync('§1.6.4 cloudbase 分组抛错 → hunyuan-v3/备用模型', async function () {
     resetAll();
     resetAi('cloudbaseThrows');
     const result = await ask('婚礼堂几点拍照最好看');
     assertShape(result);
     assert.strictEqual(result.fallback, false);
     assert.strictEqual(result.provider, 'cloudbase');
-    assert.strictEqual(result.model, 'hy3');
+    assert.strictEqual(result.model, 'hy4-flash');
     assert.deepStrictEqual(aiState.createCalls, ['cloudbase', 'cloudbase', 'hunyuan-v3']);
     assert.strictEqual(aiState.generateCalls.length, 1);
     assert.strictEqual(aiState.generateCalls[0].group, 'hunyuan-v3');
