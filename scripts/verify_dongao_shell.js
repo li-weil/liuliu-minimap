@@ -31,6 +31,26 @@ check('tabBar 四项为 探索 / 问问遛遛 / 历史足迹 / 我的', () => {
   assert.deepStrictEqual(list.map((item) => item.text), ['探索', '问问遛遛', '历史足迹', '我的']);
 });
 
+check('tabBar 四项都配了图标：素材存在、PNG、81x81、≤ 40KB', () => {
+  const list = appJson.tabBar.list;
+  const LIMIT_BYTES = 40 * 1024;
+  list.forEach((item) => {
+    assert.ok(item.iconPath, item.text + ' 缺少 iconPath');
+    assert.ok(item.selectedIconPath, item.text + ' 缺少 selectedIconPath');
+    assert.notStrictEqual(item.iconPath, item.selectedIconPath, item.text + ' 选中态应换图');
+    [item.iconPath, item.selectedIconPath].forEach((rel) => {
+      const file = path.join(MP, rel);
+      assert.ok(fs.existsSync(file), rel + ' 文件不存在（小程序会直接不渲染图标）');
+      const buf = fs.readFileSync(file);
+      assert.strictEqual(buf.slice(1, 4).toString('ascii'), 'PNG', rel + ' 必须是 PNG（tabBar 不支持 svg / jpg）');
+      assert.ok(buf.length <= LIMIT_BYTES, rel + ' 超过 40KB：' + Math.round(buf.length / 1024) + 'KB');
+      const width = buf.readUInt32BE(16);
+      const height = buf.readUInt32BE(20);
+      assert.ok(width === 81 && height === 81, rel + ' 建议 81x81，当前 ' + width + 'x' + height);
+    });
+  });
+});
+
 check('品牌名统一为 遛遛东澳', () => {
   assert.strictEqual(appJson.window.navigationBarTitleText, '遛遛东澳');
 });
