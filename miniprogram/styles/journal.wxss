@@ -1,0 +1,248 @@
+/* ============================================================
+   手账材质层（journal）：纸 / 胶带 / 印章 / 便签 / 照片
+   由 app.wxss 在 m4.wxss 之后 @import，全局可用。
+   原则：
+   1. 纸纹是「底」，装饰是「压上去的小物件」，都不参与排版、不吃点击（pointer-events:none）。
+   2. 每个首屏最多 2 件装饰（一条胶带 + 一枚章/一张便签），不要铺满。
+   3. 只用纸、胶带、印章、铅笔线这四种手账真实存在的材质，不画插画、不用 emoji。
+   ============================================================ */
+
+/* ---------- 整页底纸：所有页面共用一张，页面容器不要再铺白底 ---------- */
+page {
+  background-color: #f4efe6;
+  background-image:
+    radial-gradient(120% 64% at 50% 0%, rgba(255, 253, 246, 0.62) 0%, rgba(255, 253, 246, 0) 62%),
+    var(--j-paper-page);
+  background-size: 100% 100%, 384rpx 384rpx;
+  background-repeat: no-repeat, repeat;
+}
+
+/* ---------- 纸：卡片 / 便签 / 底纸 ---------- */
+.j-paper {
+  background-color: var(--m4-paper);
+  background-image: var(--j-paper-card);
+  background-size: 320rpx 320rpx;
+  background-repeat: repeat;
+}
+.j-paper-note {
+  background-color: #faf4ea;
+  background-image: var(--j-paper-note);
+  background-size: 320rpx 320rpx;
+  background-repeat: repeat;
+}
+/* 纸的厚度：上沿一道高光 + 很浅的落影，替代重投影 */
+.j-lift {
+  box-shadow:
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.85),
+    0 2rpx 4rpx rgba(36, 31, 25, 0.05),
+    0 14rpx 30rpx rgba(74, 58, 32, 0.08);
+}
+
+/* ---------- 和纸胶带：贴在纸角/照片上沿 ---------- */
+.j-tape {
+  position: absolute;
+  width: 158rpx;
+  height: 46rpx;
+  background-color: rgba(232, 213, 172, 0.82);
+  background-image:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 14%, rgba(255, 255, 255, 0) 86%, rgba(255, 255, 255, 0.2)),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.32) 0, rgba(255, 255, 255, 0.32) 2rpx, rgba(255, 255, 255, 0) 2rpx, rgba(255, 255, 255, 0) 9rpx);
+  box-shadow: 0 2rpx 5rpx rgba(80, 62, 36, 0.12);
+  pointer-events: none;
+  z-index: 4;
+}
+/* 极简棋盘胶带（遮一层很淡的格纹） */
+.j-tape-grid {
+  background-color: rgba(228, 221, 200, 0.86);
+  background-image:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 14%, rgba(255, 255, 255, 0) 86%, rgba(255, 255, 255, 0.18)),
+    repeating-linear-gradient(90deg, rgba(120, 104, 76, 0.14) 0, rgba(120, 104, 76, 0.14) 1rpx, rgba(255, 255, 255, 0) 1rpx, rgba(255, 255, 255, 0) 11rpx),
+    repeating-linear-gradient(0deg, rgba(120, 104, 76, 0.12) 0, rgba(120, 104, 76, 0.12) 1rpx, rgba(255, 255, 255, 0) 1rpx, rgba(255, 255, 255, 0) 11rpx);
+}
+.j-tape-tl { left: 30rpx; top: -20rpx; transform: rotate(-4deg); }
+.j-tape-tr { right: 30rpx; top: -20rpx; transform: rotate(3.4deg); }
+.j-tape-top { left: 50%; margin-left: -79rpx; top: -22rpx; transform: rotate(-2deg); }
+
+/* ---------- 邮戳：日期用，压在纸角 ---------- */
+.j-stamp {
+  position: absolute;
+  width: 132rpx;
+  height: 132rpx;
+  padding: 8rpx;
+  border-radius: 50%;
+  border: 3rpx solid rgba(176, 87, 74, 0.52);
+  box-sizing: border-box;
+  transform: rotate(-12deg);
+  pointer-events: none;
+  z-index: 3;
+}
+.j-stamp-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 1rpx dashed rgba(176, 87, 74, 0.44);
+  box-sizing: border-box;
+  color: rgba(176, 87, 74, 0.8);
+  font-family: var(--m4-hand);
+}
+.j-stamp-main { font-size: 38rpx; line-height: 1; letter-spacing: 1rpx; }
+.j-stamp-sub { margin-top: 5rpx; font-size: 15rpx; line-height: 1; letter-spacing: 2rpx; }
+
+/* ---------- 印章：品牌落款 / 状态，方形朱印 ---------- */
+.j-seal {
+  width: 62rpx;
+  height: 62rpx;
+  border-radius: 8rpx;
+  background-color: rgba(165, 84, 73, 0.86);
+  box-shadow: inset 0 0 0 3rpx rgba(255, 246, 234, 0.34);
+  color: #fff6ea;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--m4-serif);
+  font-size: 34rpx;
+  line-height: 1;
+  transform: rotate(-6deg);
+  flex-shrink: 0;
+  pointer-events: none;
+}
+.j-seal-sm {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 6rpx;
+  font-size: 25rpx;
+  box-shadow: inset 0 0 0 2rpx rgba(255, 246, 234, 0.32);
+}
+
+/* ---------- 铅笔线：高光笔 / 手写下划线 ---------- */
+.j-mark {
+  background-image: linear-gradient(180deg, rgba(255, 253, 248, 0) 58%, rgba(226, 197, 129, 0.42) 58%, rgba(226, 197, 129, 0.42) 92%, rgba(255, 253, 248, 0) 92%);
+}
+.j-underline {
+  position: relative;
+  display: inline-block;
+}
+.j-underline::after {
+  content: '';
+  position: absolute;
+  left: 4rpx;
+  right: 2rpx;
+  bottom: -4rpx;
+  height: 8rpx;
+  border-radius: 50%;
+  background: linear-gradient(90deg, rgba(201, 183, 149, 0), rgba(201, 183, 149, 0.9) 10%, rgba(201, 183, 149, 0.9) 90%, rgba(201, 183, 149, 0));
+  transform: rotate(-0.6deg);
+}
+
+/* ---------- 便签纸：横线 / 方格 ---------- */
+.j-ruled {
+  background-image: repeating-linear-gradient(180deg, rgba(126, 111, 89, 0) 0, rgba(126, 111, 89, 0) 51rpx, rgba(126, 111, 89, 0.13) 51rpx, rgba(126, 111, 89, 0.13) 52rpx);
+}
+.j-grid {
+  background-image: radial-gradient(rgba(126, 111, 89, 0.24) 1rpx, rgba(126, 111, 89, 0) 1rpx);
+  background-size: 22rpx 22rpx;
+  background-position: 0 0;
+}
+
+/* ---------- 缝线 / 撕口 / 打孔 ---------- */
+.j-stitch {
+  height: 0;
+  border-top: 2rpx dashed rgba(201, 183, 149, 0.9);
+}
+.j-double-rule {
+  height: 5rpx;
+  border-top: 1rpx solid rgba(36, 31, 25, 0.14);
+  border-bottom: 1rpx solid rgba(36, 31, 25, 0.14);
+}
+.j-hole {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  background-color: #e9e1d2;
+  box-shadow: inset 0 2rpx 3rpx rgba(80, 62, 36, 0.26), 0 1rpx 0 rgba(255, 255, 255, 0.8);
+  flex-shrink: 0;
+}
+
+/* ---------- 拍立得相框 ---------- */
+.j-polaroid {
+  position: relative;
+  padding: 16rpx 16rpx 58rpx;
+  background-color: var(--m4-paper);
+  background-image: var(--j-paper-card);
+  background-size: 320rpx 320rpx;
+  box-shadow:
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.9),
+    0 2rpx 6rpx rgba(36, 31, 25, 0.08),
+    0 16rpx 30rpx rgba(74, 58, 32, 0.16);
+}
+.j-polaroid-img {
+  display: block;
+  width: 100%;
+  background-color: #efe7d8;
+}
+.j-polaroid-cap {
+  position: absolute;
+  left: 30rpx;
+  right: 30rpx;
+  bottom: 14rpx;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+.j-tilt-l { transform: rotate(-1.2deg); }
+.j-tilt-r { transform: rotate(1.1deg); }
+
+/* ---------- 页眉 / 小节编号 ---------- */
+.j-pagehead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+.j-pagehead-meta {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding-bottom: 8rpx;
+  font-family: var(--m4-hand);
+  font-size: 20rpx;
+  letter-spacing: 2rpx;
+  color: var(--m4-ink-3);
+}
+.j-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+.j-sec-no {
+  font-family: var(--m4-hand);
+  font-size: 20rpx;
+  line-height: 1;
+  letter-spacing: 1rpx;
+  color: var(--m4-ink-3);
+  padding-top: 4rpx;
+}
+
+/* ---------- 按压的纸感：给深色按钮加一点压印 ---------- */
+.j-press {
+  box-shadow:
+    inset 0 1rpx 0 rgba(255, 255, 255, 0.16),
+    inset 0 -3rpx 0 rgba(0, 0, 0, 0.16),
+    0 10rpx 22rpx rgba(36, 31, 25, 0.16);
+}
+
+/* ---------- 空白页：虚线框 + 小胶带 ---------- */
+.j-empty {
+  position: relative;
+  margin: 8rpx 0;
+  padding: 64rpx 36rpx;
+  border: 2rpx dashed rgba(201, 183, 149, 0.8);
+  border-radius: 10rpx;
+  background-color: rgba(250, 244, 234, 0.5);
+}

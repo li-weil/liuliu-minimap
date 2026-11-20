@@ -1,0 +1,31 @@
+/* ============================================================
+   海风贴纸（2026-11-20）：旅行 / 海边小素材
+   用法：<image class="j-sticker j-sticker-sm stub-gull" src="/assets/stickers/gull.png" mode="aspectFit" />
+   约定：
+   1. 贴纸只做点缀：每屏 1–2 枚，不压正文，绝对定位 + pointer-events:none。
+   2. 素材是本地 PNG（WXML <image> 可用本地图；WXSS background-image 不行）。
+   3. 源 SVG 在仓库根部 assets-src/stickers/，改图后用 Chrome headless 重新导出 320px PNG。
+   4. 颜色（墨线 + 海绿 / 朱红 / 沙色淡彩）与 --m4-* 色板一致，不要另起色。
+   ============================================================ */
+
+.j-sticker {
+  position: absolute;
+  z-index: 3;
+  display: block;
+  pointer-events: none;
+}
+
+/* 尺寸档：方图按最长边缩放 */
+.j-sticker-xs { width: 72rpx; height: 72rpx; }
+.j-sticker-sm { width: 104rpx; height: 104rpx; }
+.j-sticker-md { width: 144rpx; height: 144rpx; }
+.j-sticker-lg { width: 190rpx; height: 190rpx; }
+.j-sticker-xl { width: 240rpx; height: 240rpx; }
+.j-sticker-wide { width: 240rpx; height: 120rpx; }
+
+/* 不透明档：远看是贴纸，近看是手账 */
+.j-sticker-soft { opacity: 0.62; }
+.j-sticker-faint { opacity: 0.42; }
+.j-sticker-ghost { opacity: 0.26; }
+
+/* 贴纸胶带 / 微歪，交给 .j-tilt-l / .j-tilt-r 或页面自己的 rotate */

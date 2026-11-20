@@ -1,3 +1,8 @@
+@import "styles/m4.wxss";
+@import "styles/paper.wxss";
+@import "styles/journal.wxss";
+@import "styles/stickers.wxss";
+
 page {
   background: #f4efe6;
   color: #241f19;

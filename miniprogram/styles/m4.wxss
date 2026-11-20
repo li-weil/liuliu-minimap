@@ -1,0 +1,431 @@
+/* 注意：WXSS 里的 background-image 不能用本地包内图片（真机不渲染，模拟器可能假装正常）。
+   所以装饰性纸纹一律用 styles/paper.wxss 的 --j-paper-page/card/note 变量（base64 内联，离线也能渲染），
+   本文件不再写云存储直链；WXML 的 <image src="/assets/..."> 不受此限制。
+   素材加载口径见 docs/素材加载方式.md。 */
+
+/* ============================================================
+   M4 视觉基础：B 骨架（摄影杂志）+ 手账明信片卡片
+   由 app.wxss 顶部 @import 引入，全局可用。
+   约定：新样式一律用 m4- 前缀；不要在本文件里写页面专属规则。
+   ============================================================ */
+
+/* 全局纸感：给整个小程序铺一层很淡的纸纹，手账感的基础。
+   纸纹用 styles/paper.wxss 的 --j-paper-page（base64），不依赖网络。 */
+page {
+  background-color: #f4efe6;
+  background-image: linear-gradient(rgba(244, 239, 230, 0.93), rgba(244, 239, 230, 0.93)),
+    var(--j-paper-page);
+  background-size: 100% 100%, 420rpx auto;
+  background-repeat: no-repeat, repeat;
+}
+
+page {
+  /* 色彩 */
+  --m4-bg: #f4efe6;
+  --m4-page: #fffefb;
+  --m4-paper: #fffdf8;
+  --m4-paper-deep: #f7f1e4;
+  --m4-ink: #171310;
+  --m4-ink-2: #6d665c;
+  --m4-ink-3: #9a9082;
+  --m4-line: rgba(36, 31, 25, 0.14);
+  --m4-line-soft: rgba(36, 31, 25, 0.08);
+  --m4-line-post: #c9b795;
+  --m4-sea: #2f6f6a;
+  --m4-seal: #a55449;
+  --m4-action: #171310;
+
+  /* 中文衬线靠系统字，真机 Android 会回退，见 .tmp/m4-b-rules.md */
+  --m4-serif: "Songti SC", "STSong", "SimSun", serif;
+
+  /* 手账：标题走站酷快乐体（已在 app.js loadFontFace 全局加载）。
+     注意 ZCOOL XiaoWei 服务端字体缺字形（实测「回」渲染成实心方块），不要用于正文。 */
+  --m4-hand: "ZCOOL KuaiLe", "KaiTi", "STKaiti", cursive;
+
+  --m4-r-card: 28rpx;
+  --m4-r-card-sm: 18rpx;
+  --m4-r-btn: 20rpx;
+  --m4-pad: 32rpx;
+  --m4-pad-card: 20rpx;
+}
+
+/* ---------- 字体 ---------- */
+.m4-serif { font-family: var(--m4-serif); }
+.m4-hand { font-family: var(--m4-hand); }
+.m4-eyebrow {
+  font-size: 18rpx;
+  letter-spacing: 5rpx;
+  color: var(--m4-ink-3);
+  text-transform: uppercase;
+}
+
+/* ---------- B 骨架：标题层级 ---------- */
+.m4-h1 {
+  font-family: var(--m4-serif);
+  font-size: 60rpx;
+  line-height: 1.42;
+  color: var(--m4-ink);
+  letter-spacing: 1rpx;
+}
+.m4-h2 {
+  font-family: var(--m4-serif);
+  font-size: 40rpx;
+  line-height: 1.5;
+  color: var(--m4-ink);
+  letter-spacing: 2rpx;
+  font-weight: 600;
+}
+.m4-h3 {
+  font-size: 30rpx;
+  line-height: 1.6;
+  color: var(--m4-ink);
+  font-weight: 600;
+}
+.m4-body {
+  font-size: 24rpx;
+  line-height: 1.92;
+  color: var(--m4-ink-2);
+}
+.m4-caption {
+  font-size: 20rpx;
+  line-height: 1.7;
+  color: var(--m4-ink-3);
+  letter-spacing: 1rpx;
+}
+
+/* ---------- B 骨架：分隔与留白 ---------- */
+.m4-rule { height: 0; border-top: 1rpx solid var(--m4-line); }
+.m4-rule-dash { height: 0; border-top: 2rpx dashed var(--m4-line-post); }
+.m4-sec { margin-top: 56rpx; }
+
+/* ---------- 主行动按钮 ---------- */
+.m4-cta {
+  background: var(--m4-action);
+  color: #fffefb;
+  border-radius: var(--m4-r-btn);
+  padding: 28rpx 30rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition-property: transform, opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.m4-cta:active { transform: scale(0.985); opacity: 0.92; }
+.m4-cta-main { font-size: 29rpx; letter-spacing: 2rpx; font-weight: 500; }
+.m4-cta-sub { margin-top: 10rpx; font-size: 19rpx; color: #a49c91; letter-spacing: 1rpx; }
+.m4-cta-arrow { font-size: 30rpx; flex-shrink: 0; }
+
+.m4-ghost {
+  border: 1rpx solid var(--m4-ink);
+  border-radius: 2rpx;
+  color: var(--m4-ink);
+  font-size: 22rpx;
+  letter-spacing: 2rpx;
+  padding: 18rpx 24rpx;
+  text-align: center;
+  transition-property: transform, opacity;
+  transition-duration: 180ms;
+}
+.m4-ghost:active { transform: scale(0.985); opacity: 0.86; }
+
+/* ---------- 手账明信片卡片 ---------- */
+.m4-postcard {
+  background: var(--m4-paper);
+  border: 1rpx solid #e6ddcd;
+  border-radius: var(--m4-r-card);
+  box-shadow: 0 2rpx 4rpx rgba(36, 31, 25, 0.05), 0 16rpx 32rpx rgba(36, 31, 25, 0.09);
+}
+.m4-photo-frame {
+  padding: var(--m4-pad-card);
+  background: var(--m4-paper);
+}
+.m4-photo-frame image { display: block; width: 100%; }
+.m4-dash { height: 0; border-top: 2rpx dashed var(--m4-line-post); }
+.m4-post-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 18rpx;
+  border-top: 1rpx solid var(--m4-line-soft);
+}
+.m4-post-coord {
+  font-size: 19rpx;
+  color: var(--m4-ink-3);
+  letter-spacing: 1rpx;
+}
+.m4-stamp {
+  width: 52rpx;
+  height: 62rpx;
+  border: 2rpx solid var(--m4-line-post);
+  padding: 3rpx;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+.m4-stamp image { width: 100%; height: 100%; display: block; opacity: 0.55; }
+
+/* ---------- 列表 / 状态 ---------- */
+.m4-list-item {
+  padding: 26rpx 0;
+  border-bottom: 1rpx solid var(--m4-line-soft);
+}
+.m4-empty {
+  padding: 80rpx 40rpx;
+  text-align: center;
+  font-size: 23rpx;
+  line-height: 1.8;
+  color: var(--m4-ink-3);
+}
+.m4-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 40rpx;
+  padding: 0 16rpx;
+  border: 1rpx solid var(--m4-line);
+  border-radius: 2rpx;
+  font-size: 18rpx;
+  letter-spacing: 1rpx;
+  color: var(--m4-ink-2);
+}
+.m4-pill-sea { border-color: rgba(47, 111, 106, 0.4); color: var(--m4-sea); }
+.m4-pill-seal { border-color: rgba(165, 84, 73, 0.4); color: var(--m4-seal); }
+
+/* 隐藏滚动条（小程序 scroll-view 默认条在 B 骨架的白底上很扎眼） */
+::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+/* ============================================================
+   手账公用件（M4 手账方向）：纸纹 / 胶带 / 邮戳 / 拍立得
+   用法：<view class="m4-paper"> 铺纸纹底；<view class="m4-tape"> 压角；
+        <view class="m4-postmark"><view class="m4-postmark-in">11.19</view></view>
+   ============================================================ */
+
+/* 纸纹底：把纸纹理压到 12% 透明度铺在卡片上，不遮挡上方文字。 */
+.m4-paper {
+  background-color: var(--m4-paper);
+  background-image:
+    linear-gradient(rgba(255, 253, 246, 0.9), rgba(255, 253, 246, 0.9)),
+    var(--j-paper-card);
+  background-size: 100% 100%, 360rpx auto;
+  background-repeat: no-repeat, repeat;
+}
+
+/* 和纸胶带：斜贴压住卡片上沿，父级需 position: relative。 */
+.m4-tape {
+  position: absolute;
+  top: -16rpx;
+  width: 150rpx;
+  height: 44rpx;
+  background-color: rgba(232, 213, 172, 0.85);
+  background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.3) 0, rgba(255, 255, 255, 0.3) 3rpx, rgba(255, 255, 255, 0) 3rpx, rgba(255, 255, 255, 0) 13rpx);
+  pointer-events: none;
+}
+
+/* 邮戳：圆形虚线章，压卡片右下角。 */
+.m4-postmark {
+  position: absolute;
+  width: 130rpx;
+  height: 130rpx;
+  padding: 7rpx;
+  border-radius: 50%;
+  border: 3rpx solid rgba(176, 87, 74, 0.4);
+  box-sizing: border-box;
+  transform: rotate(-12deg);
+  pointer-events: none;
+}
+.m4-postmark-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 1rpx dashed rgba(176, 87, 74, 0.34);
+  box-sizing: border-box;
+  font-family: var(--m4-serif);
+  font-size: 26rpx;
+  line-height: 1.2;
+  color: rgba(176, 87, 74, 0.7);
+  letter-spacing: 1rpx;
+}
+
+/* ============================================================
+   A2　任务卡：满幅明信片（照片压顶）
+   用户 2026-11-20 拍板：任务卡用 A2，记录卡用 B3。
+   结构：照片 420rpx 压顶 → 点位名(手写) + 片区·距离 → 任务正文 → 右下角邮戳
+   提示/安全/推荐理由移出卡外，落成卡下细线区；主按钮也移到卡外。
+   2026-11-20 同屏收紧（只在 pages/dongao/dongao.wxss 末尾覆盖，不改本文件口径）：
+   照片 400rpx、邮戳压照片右下角、正文不再留 112rpx 空白、开始按钮满宽居中。
+   ============================================================ */
+.mission-shell .mission-card {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  border-radius: 28rpx;
+  box-shadow: 0 10rpx 30rpx rgba(74, 58, 32, 0.13);
+  background-color: #fffdf8;
+  background-image:
+    linear-gradient(rgba(255, 253, 248, 0.9), rgba(255, 253, 248, 0.9)),
+    var(--j-paper-card);
+  background-size: 100% 100%, 360rpx auto;
+  background-repeat: no-repeat, repeat;
+}
+
+/* ---- 照片压顶 ---- */
+.mission-shell .mission-photo {
+  position: relative;
+  width: 100%;
+  height: 420rpx;
+  background-color: #efe7d8;
+}
+.mission-shell .mission-photo-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* 照片压边缘的暗角：让满幅照片像印刷品贴上去，不是硬切一刀 */
+.mission-shell .mission-photo::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 52%, rgba(24, 18, 10, 0.17) 100%);
+  pointer-events: none;
+}
+.mission-shell .mission-photo-empty {
+  width: 100%;
+  height: 100%;
+  background-color: #efe7d8;
+  background-image:
+    linear-gradient(rgba(239, 231, 216, 0.92), rgba(239, 231, 216, 0.92)),
+    var(--j-paper-note);
+  background-size: 100% 100%, 300rpx auto;
+  background-repeat: no-repeat, repeat;
+}
+
+/* ---- 点位名 / 元信息 ---- */
+.mission-shell .mission-card-top {
+  padding: 42rpx 40rpx 0;
+  background: transparent;
+}
+.mission-shell .spot-name {
+  font-family: var(--m4-hand);
+  font-size: 44rpx;
+  line-height: 1.35;
+  color: var(--m4-ink);
+  letter-spacing: 1rpx;
+}
+.mission-shell .mission-card-meta {
+  margin-top: 14rpx;
+  font-family: var(--m4-serif);
+  font-size: 23rpx;
+  line-height: 1.5;
+  color: var(--m4-ink-3);
+  letter-spacing: 1rpx;
+}
+.mission-shell .mission-card-meta-sep {
+  padding: 0 10rpx;
+}
+.mission-shell .spot-meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  margin-left: 24rpx;
+}
+.mission-shell .spot-nav {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  font-size: 22rpx;
+  padding: 8rpx 22rpx;
+  border: 1rpx solid var(--m4-line);
+  border-radius: 999rpx;
+  color: var(--m4-ink-2);
+}
+
+/* ---- 任务正文 ---- */
+.mission-shell .mission-body {
+  /* 底部留出邮戳的位置，避免正文被章压住 */
+  padding: 30rpx 40rpx 112rpx;
+  background: transparent;
+}
+.mission-shell .mission-label {
+  font-family: var(--m4-serif);
+  font-size: 21rpx;
+  letter-spacing: 3rpx;
+  color: var(--m4-ink-3);
+}
+.mission-shell .mission-text {
+  margin-top: 16rpx;
+  font-size: 30rpx;
+  line-height: 1.9;
+  color: var(--m4-ink-2);
+  letter-spacing: 0;
+}
+
+/* ---- 邮戳 ---- */
+.mission-shell .mission-postmark {
+  right: 34rpx;
+  bottom: 24rpx;
+}
+
+/* ---- 卡脚 ---- */
+.mission-shell .mission-card-foot {
+  padding: 4rpx 40rpx 34rpx;
+  border-top: 0;
+  background: transparent;
+}
+.mission-shell .swipe-hint {
+  font-size: 20rpx;
+  color: var(--m4-ink-3);
+}
+
+/* ---- 卡外主按钮 ---- */
+.mission-shell .start-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 36rpx 0 0;
+  height: 104rpx;
+  border-radius: 24rpx;
+  background-color: #35564f;
+  background-image: none;
+  box-shadow: 0 8rpx 20rpx rgba(53, 86, 79, 0.24);
+  color: #fffdf8;
+}
+.mission-shell .start-btn .start-main {
+  font-size: 31rpx;
+  letter-spacing: 2rpx;
+  color: #fffdf8;
+}
+.mission-shell .start-btn .start-sub {
+  margin-left: 16rpx;
+  font-size: 23rpx;
+  color: rgba(255, 253, 248, 0.62);
+}
+.mission-shell .start-btn-press {
+  background-color: #2c4741;
+  transform: scale(0.99);
+}
+
+/* ---- 卡外注释区 ---- */
+.mission-shell .mission-notes {
+  margin-top: 28rpx;
+  padding-top: 24rpx;
+  border-top: 1rpx solid var(--m4-line-soft);
+}
+.mission-shell .mission-notes-row {
+  font-size: 23rpx;
+  line-height: 1.75;
+  color: var(--m4-ink-3);
+  letter-spacing: 0.5rpx;
+}
+.mission-shell .mission-notes-row + .mission-notes-row {
+  margin-top: 10rpx;
+}
+.mission-shell .mission-notes-safe {
+  color: var(--m4-seal);
+}
