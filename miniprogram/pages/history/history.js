@@ -885,9 +885,6 @@ Page({
     const allWalks = Array.isArray(this.data.allWalks) ? this.data.allWalks : [];
     const statusFilter = this.data.albumStatusFilter || 'all';
     const typeFilter = this.data.albumTypeFilter || 'all';
-    console.log('[dongao-debug] applyWalkFilter: allWalks=', allWalks.length,
-      'statusFilter=', statusFilter, 'typeFilter=', typeFilter,
-      'walkModes=', allWalks.map(w => w.walkMode + '/' + w.recordType));
     const filteredWalks = allWalks.filter((item) => {
       const statusMatched = statusFilter === 'all' || item.albumStatusKey === statusFilter;
       const typeMatched = typeFilter === 'all' || normalizeAlbumRecordType(item) === typeFilter;

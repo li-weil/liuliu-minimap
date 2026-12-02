@@ -5,7 +5,9 @@ module.exports = {
   requestTimeout: 15000,
   amapKey: '54680548c8f450cb7f025ea73d6a4b75',
   brandFontBaseUrl: 'https://cloud1-2gdui7md5af99e5c-1418723303.tcloudbaseapp.com/fonts',
-  privacyBypassForDev: true,
+  // 提审/正式版必须是 false：隐私授权走严格校验（app.json 的 __usePrivacyCheck__ 已开）。
+  // 开发联调需要绕过时临时改 true，改完记得切回；正式版保持 false。
+  privacyBypassForDev: false,
   debugGenerationPanel: false,
   // 东澳岛首访 4 题问卷；关掉后直接按通用画像推荐（画像读取逻辑保留）。
   dongaoProfileEnabled: true,
