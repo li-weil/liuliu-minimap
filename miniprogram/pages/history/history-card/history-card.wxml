@@ -38,15 +38,4 @@
     <image class="history-record-pola-stamp" src="/assets/stickers/stamp.png" mode="aspectFit"></image>
     <view class="history-record-polaroid-cap">{{shortDate && shortSpot ? shortDate + '　' + shortSpot : (shortDate || shortSpot)}}</view>
   </view>
-
-  <view class="history-record-pages {{walk.coverImage && !coverFailed ? 'history-record-pages-raised' : ''}}">
-    <view class="history-record-page history-record-page-left">
-      <view class="history-record-kicker">今天留下的字</view>
-      <view class="history-record-text">{{walk.noteText || '这次漫步没有留下文字。'}}</view>
-    </view>
-    <view wx:if="{{companionNote}}" class="history-record-page history-record-page-right">
-      <view class="history-record-kicker history-record-kicker-hand">小猫66</view>
-      <view class="history-record-text">{{companionNote}}</view>
-    </view>
-  </view>
 </view>

@@ -167,7 +167,7 @@
   min-width: 0;
   margin-right: 14rpx;
   color: #3a332b;
-  font-size: 23rpx;
+  font-size: 25rpx;
   line-height: 1.5;
   font-weight: 600;
   word-break: break-word;
@@ -244,7 +244,7 @@
 }
 
 .generation-step-text {
-  font-size: 21rpx;
+  font-size: 23rpx;
   line-height: 1.2;
 }
 
@@ -1173,7 +1173,7 @@
   margin-top: 24rpx; padding-top: 22rpx;
   border-top: 2rpx dashed var(--m4-line-post);
 }
-.mission-label { font-size: 18rpx; letter-spacing: 4rpx; color: var(--m4-ink-3); }
+.mission-label { font-size: 22rpx; letter-spacing: 4rpx; color: var(--m4-ink-3); }
 .mission-text {
   margin-top: 14rpx;
   font-family: var(--m4-serif);
@@ -1214,15 +1214,15 @@
   margin-top: 22rpx;
   display: flex; align-items: center; justify-content: space-between;
 }
-.swipe-hint { font-size: 19rpx; color: var(--m4-ink-3); letter-spacing: 1rpx; }
-.history-count { font-size: 19rpx; color: var(--m4-ink-3); font-variant-numeric: tabular-nums; }
+.swipe-hint { font-size: 22rpx; color: var(--m4-ink-3); letter-spacing: 1rpx; }
+.history-count { font-size: 22rpx; color: var(--m4-ink-3); font-variant-numeric: tabular-nums; }
 
 /* 生成中 */
 .generation-progress-panel { background: var(--m4-paper-deep); border-radius: 2rpx; border-left: 4rpx solid var(--m4-line-post); }
 .generation-progress-track { background: rgba(36,31,25,0.1); border-radius: 0; height: 2rpx; }
 .generation-progress-fill { background: var(--m4-ink); border-radius: 0; height: 2rpx; }
 .generation-title { font-family: var(--m4-serif); font-size: 34rpx; letter-spacing: 1rpx; }
-.mission-body-empty .mission-text { font-size: 28rpx; color: var(--m4-ink-3); }
+.mission-body-empty .mission-text { font-size: 30rpx; color: var(--m4-ink-3); }
 
 /* 预览浮层：细线 + 纸白 */
 .overlay-card, .preview-card {
@@ -1329,7 +1329,7 @@
 
 /* 一行手写标题 */
 .dongao-hero .hero-body {
-  padding: 52rpx 8rpx 0;
+  padding: 46rpx 8rpx 0;
 }
 .dongao-hero .hero-title {
   font-family: var(--m4-hand);
@@ -1354,7 +1354,7 @@
 
 /* 主行动：一个就够 */
 .dongao-hero .big-start-btn {
-  margin-top: 56rpx;
+  margin-top: 48rpx;
   height: 112rpx;
   border-radius: 24rpx;
   background-color: #35564f;
@@ -1363,12 +1363,12 @@
   box-shadow: 0 8rpx 20rpx rgba(53, 86, 79, 0.24);
 }
 .dongao-hero .big-start-main {
-  font-size: 31rpx;
+  font-size: 35rpx;
   letter-spacing: 2rpx;
 }
 .dongao-hero .big-start-sub {
   margin-top: 6rpx;
-  font-size: 20rpx;
+  font-size: 24rpx;
   opacity: 0.68;
 }
 .dongao-hero .preview-link {
@@ -1401,7 +1401,7 @@
   text-align: center;
 }
 .dongao-hero .hero-kicker {
-  font-size: 21rpx;
+  font-size: 26rpx;
   color: var(--m4-ink-3);
   letter-spacing: 1rpx;
 }
@@ -1433,6 +1433,9 @@
 }
 .hero-polaroid {
   margin: 0 10rpx;
+  /* 拍立得白边必须装下「地名 + 坐标」两行落款：34/20rpx 两行约 67rpx，
+     原 58rpx 白边不够，落款会压到照片上。只改本页，不动全局 .j-polaroid。 */
+  padding-bottom: 86rpx;
 }
 .dongao-hero .hero-media {
   position: relative;
@@ -1446,7 +1449,7 @@
 }
 .hero-cap-t {
   font-family: var(--m4-hand);
-  font-size: 30rpx;
+  font-size: 34rpx;
   line-height: 1.2;
   color: var(--m4-ink);
   letter-spacing: 1rpx;
@@ -1489,9 +1492,12 @@
 /* 「不在岛上？」：手账里的一行铅笔字，不是按钮 */
 .dongao-hero .preview-link {
   position: relative;
-  margin-top: 34rpx;
-  padding-bottom: 6rpx;
-  font-size: 22rpx;
+  /* 基类 .preview-link 还是旧按钮口径（min-height:76rpx + 16/24rpx 内边距），
+     不重置会把这一行铅笔字撑成 37px 高、虚线下沉 17px。这里只留文字盒子。 */
+  min-height: 0;
+  margin-top: 30rpx;
+  padding: 0 0 6rpx;
+  font-size: 26rpx;
   color: var(--m4-ink-2);
 }
 .dongao-hero .preview-link::after {
@@ -1611,7 +1617,7 @@
 }
 .hero-cap-c {
   margin-top: 2rpx;
-  font-size: 16rpx;
+  font-size: 20rpx;
   opacity: 0.9;
 }
 /* 邮戳压在白边上，红章落在纸上才看得见 */
@@ -1647,7 +1653,7 @@
    海风贴纸（2026-11-20）：首屏页脚 + 任务卡空白处
    ============================================================ */
 .hero-foot {
-  margin-top: 40rpx;
+  margin-top: 34rpx;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -1702,11 +1708,11 @@
    ============================================================ */
 .mission-shell .mission-card { padding: 16rpx 16rpx 18rpx; }
 
-.mission-shell .mission-photo { height: 400rpx; }
+.mission-shell .mission-photo { height: 420rpx; }
 
 .mission-shell .mission-card-top { padding: 26rpx 32rpx 0; }
-.mission-shell .spot-name { margin-top: 2rpx; font-size: 40rpx; line-height: 1.3; }
-.mission-shell .mission-card-meta { margin-top: 8rpx; font-size: 22rpx; line-height: 1.45; }
+.mission-shell .spot-name { margin-top: 2rpx; font-size: 42rpx; line-height: 1.3; }
+.mission-shell .mission-card-meta { margin-top: 8rpx; font-size: 26rpx; line-height: 1.45; }
 
 .mission-shell .mission-body {
   flex: none;
@@ -1714,13 +1720,13 @@
   justify-content: flex-start;
   padding: 22rpx 32rpx 26rpx;
 }
-.mission-shell .mission-text { margin-top: 10rpx; font-size: 28rpx; line-height: 1.72; }
+.mission-shell .mission-text { margin-top: 10rpx; font-size: 34rpx; line-height: 1.72; }
 
-/* 邮戳压照片右下角：照片 400rpx，章 112rpx，底边离照片边 8rpx。
+/* 邮戳压照片右下角：照片 420rpx，章 112rpx，底边离照片边 8rpx。
    章原本只靠 40% 朱红描边压在纸面上，压到亮色照片上会看不清，
    所以补一层很淡的纸白底 + 加深描边/日期。 */
 .mission-shell .mission-postmark {
-  top: 296rpx;
+  top: 316rpx;
   right: 16rpx;
   bottom: auto;
   width: 112rpx;
@@ -1747,27 +1753,27 @@
   width: 100%;
   min-width: 0;
   max-width: none;
-  margin: 22rpx auto 0;
+  margin: 36rpx auto 0;
   padding: 0 28rpx;
   box-sizing: border-box;
   flex-direction: row;
   height: 92rpx;
   min-height: 92rpx;
 }
-.mission-shell .start-btn .start-main { font-size: 30rpx; }
-.mission-shell .start-btn .start-sub { margin-top: 0; margin-left: 14rpx; font-size: 22rpx; }
+.mission-shell .start-btn .start-main { font-size: 32rpx; }
+.mission-shell .start-btn .start-sub { margin-top: 0; margin-left: 14rpx; font-size: 26rpx; }
 
-.mission-shell .mission-notes { margin-top: 18rpx; padding-top: 16rpx; }
-.mission-shell .mission-notes-row { font-size: 22rpx; line-height: 1.65; }
+.mission-shell .mission-notes { margin-top: 20rpx; padding-top: 18rpx; }
+.mission-shell .mission-notes-row { font-size: 28rpx; line-height: 1.7; }
 .mission-shell .mission-notes-row + .mission-notes-row { margin-top: 8rpx; }
 
 /* 卡下「换个片区看看」：从按钮级高度收成一行文字链接 */
-.mission-shell .card-extra { margin-top: 10rpx; }
+.mission-shell .card-extra { margin-top: 20rpx; }
 .mission-shell .card-extra .preview-link {
   min-height: 0;
   margin-top: 0;
   padding: 6rpx 10rpx;
-  font-size: 22rpx;
+  font-size: 24rpx;
   text-align: center;
   border-bottom: 1rpx dashed rgba(201, 183, 149, 0.95);
 }
@@ -1775,7 +1781,7 @@
 /* 卡片正文收紧后卡内已无空白处：贝壳贴纸改贴照片左下角 */
 .mission-shell .mission-deco {
   left: 18rpx;
-  top: 324rpx;
+  top: 344rpx;
   bottom: auto;
   width: 64rpx;
   height: 64rpx;

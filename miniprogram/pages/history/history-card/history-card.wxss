@@ -100,57 +100,6 @@
   text-overflow: ellipsis;
 }
 
-/* ---------- 双页纸（没有照片时直接上移，没有回话时左页占满） ---------- */
-.history-record-pages {
-  display: flex;
-  margin: 24rpx 6rpx 0;
-}
-
-.history-record-pages-raised {
-  margin-top: -12rpx;
-}
-
-.history-record-page {
-  flex: 1;
-  min-width: 0;
-  padding: 34rpx 26rpx 36rpx;
-  border-radius: 18rpx;
-  border: 1rpx solid var(--m4-line-soft);
-  box-shadow: 0 10rpx 30rpx rgba(74, 58, 32, 0.1);
-}
-
-.history-record-page-left {
-  background-color: var(--m4-paper);
-}
-
-.history-record-page-right {
-  margin-left: 14rpx;
-  transform: rotate(1.4deg);
-  background-color: var(--m4-paper-deep);
-}
-
-.history-record-kicker {
-  font-family: var(--m4-serif);
-  font-size: 21rpx;
-  line-height: 1.4;
-  letter-spacing: 2rpx;
-  color: var(--m4-ink-3);
-}
-
-.history-record-kicker-hand {
-  font-family: var(--m4-hand);
-  font-size: 23rpx;
-  color: var(--m4-sea);
-}
-
-.history-record-text {
-  margin-top: 18rpx;
-  font-size: 26rpx;
-  line-height: 1.85;
-  color: var(--m4-ink);
-  word-break: break-word;
-}
-
 /* ============================================================
    手账质感升级（2026-11-20）：整张卡改成一张纸 + 打孔 + 拍立得白边
    装饰全部 pointer-events: none（.j-* 已内置），不影响点击与尺寸。
@@ -210,38 +159,6 @@
   height: 62rpx;
   line-height: 62rpx;
   font-size: 23rpx;
-}
-
-/* 卡片底已经是纸，两块正文不再各自套纸：右边回话用一道缝线分开 */
-.history-record-pages {
-  margin: 26rpx 0 0;
-}
-.history-record-pages-raised {
-  margin-top: 22rpx;
-}
-.history-record-page {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: transparent;
-}
-.history-record-page-left {
-  background-color: transparent;
-}
-.history-record-page-right {
-  margin-left: 20rpx;
-  padding-left: 20rpx;
-  transform: none;
-  border-left: 2rpx dashed rgba(201, 183, 149, 0.7);
-  background-color: transparent;
-}
-.history-record-kicker {
-  font-size: 20rpx;
-}
-.history-record-text {
-  margin-top: 14rpx;
-  line-height: 1.8;
 }
 
 /* 状态 pill 保持原尺寸，只把边角收得更像小邮戳 */

@@ -137,7 +137,7 @@
       </view>
 
       <image
-        wx:if="{{phase === 'ready' && currentCard.mission}}"
+        wx:if="{{(phase === 'ready' || phase === 'choosing') && currentCard.mission}}"
         class="mission-deco"
         src="/assets/stickers/shell.png"
         mode="aspectFit"
@@ -147,37 +147,41 @@
         <view class="m4-postmark-in">{{missionDateLabel}}</view>
       </view>
 
-      <view wx:if="{{phase === 'ready' && errorMsg}}" class="mission-info mission-info-error">
+      <view wx:if="{{(phase === 'ready' || phase === 'choosing') && errorMsg}}" class="mission-info mission-info-error">
         <view class="mission-info-label">没生成出来</view>
         <view class="mission-info-text">{{errorMsg}}</view>
       </view>
 
       <view class="mission-card-foot">
-        <view class="swipe-hint">左右滑动切换</view>
+        <view class="swipe-hint">左滑换任务卡片，右滑看历史卡片</view>
         <view class="history-count" wx:if="{{historyCards.length > 1}}">{{historyCards.length - cardIndex}} / {{historyCards.length}}</view>
       </view>
     </view>
 
-    <view
-      wx:if="{{phase === 'ready' && currentCard.mission}}"
-      class="start-btn"
-      hover-class="start-btn-press"
-      hover-stay-time="80"
-      bindtap="onStartWalk"
-    >
-      <text class="start-main">开始这次漫步</text>
-      <text class="start-sub">{{currentCard.spotName}}</text>
-    </view>
+    <!-- 换卡片弹窗只叠一层遮罩：背景的提示 / 安全提醒 / 按钮 / 换片区入口必须原样保留，
+         phase 切到 choosing 时不能消失（已在弹窗遮罩下，点不到）。 -->
+    <block wx:if="{{phase === 'ready' || phase === 'choosing'}}">
+      <view wx:if="{{cardReason || currentCard.tips || currentCard.safetyNote}}" class="mission-notes">
+        <view wx:if="{{cardReason}}" class="mission-notes-row">{{cardReason}}</view>
+        <view wx:if="{{currentCard.tips}}" class="mission-notes-row">提示：{{currentCard.tips}}</view>
+        <view wx:if="{{currentCard.safetyNote}}" class="mission-notes-row mission-notes-safe">{{currentCard.mode === 'food' ? '点单提醒' : '安全提醒'}}：{{currentCard.safetyNote}}</view>
+      </view>
 
-    <view wx:if="{{phase === 'ready' && (cardReason || currentCard.tips || currentCard.safetyNote)}}" class="mission-notes">
-      <view wx:if="{{cardReason}}" class="mission-notes-row">{{cardReason}}</view>
-      <view wx:if="{{currentCard.tips}}" class="mission-notes-row">提示：{{currentCard.tips}}</view>
-      <view wx:if="{{currentCard.safetyNote}}" class="mission-notes-row mission-notes-safe">{{currentCard.mode === 'food' ? '点单提醒' : '安全提醒'}}：{{currentCard.safetyNote}}</view>
-    </view>
+      <view
+        wx:if="{{currentCard.mission}}"
+        class="start-btn"
+        hover-class="start-btn-press"
+        hover-stay-time="80"
+        bindtap="onStartWalk"
+      >
+        <text class="start-main">开始这次漫步</text>
+        <text class="start-sub">{{currentCard.spotName}}</text>
+      </view>
 
-    <view wx:if="{{previewEnabled && phase === 'ready'}}" class="card-extra">
-      <view class="preview-link" hover-class="preview-link-press" hover-stay-time="80" bindtap="onPreviewTap">换个片区看看</view>
-    </view>
+      <view wx:if="{{previewEnabled}}" class="card-extra">
+        <view class="preview-link" hover-class="preview-link-press" hover-stay-time="80" bindtap="onPreviewTap">换个片区看看</view>
+      </view>
+    </block>
   </view>
 
   <!-- 换内容气泡 -->

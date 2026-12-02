@@ -1,5 +1,6 @@
 const { ensureCanvasCompatibleImage } = require('../../utils/media');
 const cardLib = require('../../utils/dongao-card');
+const config = require('../../utils/config');
 
 const CARD_WIDTH = 327;
 const SIDE_PADDING = 22;
@@ -66,6 +67,42 @@ const ISLAND_BACK = {
   midDash: [5, 5],
   entryGap: 22,
   sectionGap: 14,
+};
+
+
+// 2 张照片的打卡记录使用「拼贴卡」模板：软木板 + 撕纸 + 双拍立得。
+// 底板 / 镂空层是 miniprogram/assets/card-collage 下的两张预烘焙图，Canvas 只画照片和文字。
+// 设计稿按 1076 x 1526（A5 比例）量取，渲染时统一乘 scale = width / 1076。
+const COLLAGE_CARD = {
+  designWidth: 1076,
+  designHeight: 1526,
+  background: '/assets/card-collage/bg.jpg',
+  foreground: '/assets/card-collage/fg.png',
+  fontFamily: {
+    hand: '"MaShanZheng", "KaiTi", "STKaiti", serif',
+    sans: '"PingFang SC", "Microsoft YaHei", sans-serif',
+    serif: '"Songti SC", "STSong", "SimSun", serif',
+  },
+  color: {
+    kicker: '#8a6446',
+    title: '#4a3626',
+    body: '#4a3b2e',
+    tag: '#f9f1e2',
+    companion: '#f7efe1',
+    info: '#3f2f22',
+    infoLine: 'rgba(63, 47, 34, 0.5)',
+  },
+  note: { x: 70, y: 240, w: 436, h: 540, rotate: -1.5, padLeft: 46, padRight: 30, padTop: 72, padBottom: 40, textBottom: 660 },
+  kicker: { size: 22, spacing: 5, lineHeight: 1.3, gap: 10 },
+  title: { sizes: [48, 44, 40, 36, 32], spacing: 2, lineHeight: 1.14, maxLines: 2, gap: 18 },
+  body: { size: 28, spacing: 0.5, lineHeight: 1.5 },
+  tag: { x: 656, y: 876, w: 190, h: 84, rotate: -2, size: 42, spacing: 3, text: '66 的记录' },
+  block: { x: 550, y: 930, w: 460, h: 390, rotate: 0.8, padLeft: 38, padRight: 38, padTop: 88, padBottom: 46, size: 28, spacing: 0.5, lineHeight: 1.62 },
+  info: { x: 576, y: 1318, size: 30, minSize: 24, pitch: 52, letterSpacing: 1, maxWidth: 282 },
+  photos: [
+    { x: 530, y: 230, w: 440, h: 550, rotate: 2.4 },
+    { x: 100, y: 930, w: 378, h: 340, rotate: -2 },
+  ],
 };
 
 function drawPerforationEdge(ctx, x, y, width, height, radius = 3.2, gap = 6.4) {
@@ -480,6 +517,11 @@ Component({
       this.lastRenderKey = '';
       this.islandStampTexture = null;
       this.islandStampTextureLoaded = false;
+      this.collageFontReady = false;
+      this.collageFontPromise = null;
+      this.collageImageCache = {};
+      // 2 图拼贴卡需要手写体，组件挂载就先拉，真正出图时大概率已经就绪。
+      this.ensureCollageFont();
     },
     ready() {
       this.initCanvas();
@@ -1579,6 +1621,455 @@ Component({
       ctx.restore();
     },
 
+
+    // ---------- 2 图拼贴卡 ----------
+    ensureCollageFont() {
+      if (this.collageFontReady) {
+        return Promise.resolve(true);
+      }
+      if (this.collageFontPromise) {
+        return this.collageFontPromise;
+      }
+      if (!wx.loadFontFace || !config.brandFontBaseUrl) {
+        return Promise.resolve(false);
+      }
+      this.collageFontPromise = new Promise((resolve) => {
+        wx.loadFontFace({
+          family: 'MaShanZheng',
+          source: 'url("' + config.brandFontBaseUrl + '/mashanzheng.ttf")',
+          global: true,
+          scopes: ['webview', 'native'],
+          success: () => {
+            this.collageFontReady = true;
+            // 原生 canvas 的字体注册比回调晚一拍，等一下再画，避免回退到系统楷体。
+            setTimeout(() => resolve(true), 180);
+          },
+          fail: () => {
+            resolve(false);
+          },
+        });
+      });
+      return this.collageFontPromise;
+    },
+
+    waitCollageFont(timeoutMs) {
+      if (this.collageFontReady) {
+        return Promise.resolve(true);
+      }
+      const fontPromise = this.ensureCollageFont();
+      return new Promise((resolve) => {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            resolve(false);
+          }
+        }, timeoutMs);
+        fontPromise
+          .then((ready) => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              resolve(!!ready);
+            }
+          })
+          .catch(() => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              resolve(false);
+            }
+          });
+      });
+    },
+
+    loadPackageImage(src) {
+      if (!src) {
+        return Promise.resolve(null);
+      }
+      if (!this.collageImageCache) {
+        this.collageImageCache = {};
+      }
+      if (this.collageImageCache[src]) {
+        return this.collageImageCache[src];
+      }
+      const promise = new Promise((resolve) => {
+        if (!this.canvasNode || !this.canvasNode.createImage) {
+          resolve(null);
+          return;
+        }
+        const image = this.canvasNode.createImage();
+        image.onload = () => resolve(image);
+        image.onerror = () => resolve(null);
+        image.src = src;
+      });
+      this.collageImageCache[src] = promise;
+      return promise;
+    },
+
+    measureCollageText(text, spacing) {
+      const ctx = this.ctx;
+      const chars = Array.from(String(text || ''));
+      let width = 0;
+      chars.forEach((char, index) => {
+        width += ctx.measureText(char).width + (index < chars.length - 1 ? spacing : 0);
+      });
+      return width;
+    },
+
+    drawCollageSpacedText(text, x, y, spacing) {
+      const ctx = this.ctx;
+      let cursor = x;
+      Array.from(String(text || '')).forEach((char) => {
+        ctx.fillText(char, cursor, y);
+        cursor += ctx.measureText(char).width + spacing;
+      });
+    },
+
+    trimCollageText(text, maxWidth, spacing) {
+      const chars = Array.from(String(text || ''));
+      while (chars.length > 1 && this.measureCollageText(chars.join(''), spacing) > maxWidth) {
+        chars.pop();
+      }
+      return chars.join('');
+    },
+
+    ellipsisCollageText(text, maxWidth, spacing) {
+      const value = String(text || '');
+      if (this.measureCollageText(value, spacing) <= maxWidth) {
+        return value;
+      }
+      const dots = '…';
+      const dotsWidth = this.measureCollageText(dots, spacing);
+      return this.trimCollageText(value, Math.max(1, maxWidth - dotsWidth), spacing) + dots;
+    },
+
+    // 按行数截断后强制补省略号（文本本身没超宽时上面的 ellipsis 不会加）。
+    forceEllipsisText(text, maxWidth, spacing) {
+      const dots = '…';
+      const dotsWidth = this.measureCollageText(dots, spacing);
+      const body = this.trimCollageText(String(text || '') + dots, Math.max(1, maxWidth - dotsWidth), spacing);
+      return body + dots;
+    },
+
+    wrapCollageText(text, maxWidth, spacing) {
+      const lines = [];
+      String(text || '').split('\n').forEach((paragraph) => {
+        const chars = Array.from(paragraph);
+        let line = '';
+        chars.forEach((char) => {
+          const next = line + char;
+          if (line && this.measureCollageText(next, spacing) > maxWidth) {
+            lines.push(line);
+            line = char;
+          } else {
+            line = next;
+          }
+        });
+        if (line) {
+          lines.push(line);
+        }
+      });
+      return lines;
+    },
+
+    fitCollageTitle(text, maxWidth, sizes, spacing, maxLines) {
+      const ctx = this.ctx;
+      const family = COLLAGE_CARD.fontFamily.hand;
+      let last = null;
+      for (let index = 0; index < sizes.length; index += 1) {
+        const size = sizes[index];
+        ctx.font = size + 'px ' + family;
+        const lines = this.wrapCollageText(text, maxWidth, spacing);
+        last = { size: size, lines: lines };
+        if (lines.length <= maxLines) {
+          return last;
+        }
+      }
+      const lines = (last ? last.lines : []).slice(0, maxLines);
+      if (lines.length) {
+        lines[lines.length - 1] = this.ellipsisCollageText(lines[lines.length - 1], maxWidth, spacing);
+      }
+      return { size: last ? last.size : sizes[sizes.length - 1], lines: lines };
+    },
+
+    async loadCollagePhoto(src) {
+      const value = String(src || '');
+      if (!value) {
+        return null;
+      }
+      // 包内图片走 Image.src 直读；getImageInfo 不认包内绝对路径。
+      if (value.startsWith('/assets/') || value.startsWith('/images/')) {
+        try {
+          const image = this.canvasNode.createImage();
+          await new Promise((resolve, reject) => {
+            image.onload = resolve;
+            image.onerror = reject;
+            image.src = value;
+          });
+          return { image: image, width: image.width, height: image.height };
+        } catch (error) {
+          return null;
+        }
+      }
+      return this.loadCanvasImage(value);
+    },
+
+    drawCollagePhoto(photo, rect, scale) {
+      if (!photo || !photo.image) {
+        return;
+      }
+      const ctx = this.ctx;
+      const x = rect.x * scale;
+      const y = rect.y * scale;
+      const width = rect.w * scale;
+      const height = rect.h * scale;
+      ctx.save();
+      ctx.translate(x + width / 2, y + height / 2);
+      ctx.rotate((rect.rotate * Math.PI) / 180);
+      ctx.beginPath();
+      ctx.rect(-width / 2, -height / 2, width, height);
+      ctx.clip();
+      const imageRatio = photo.width / photo.height;
+      const targetRatio = width / height;
+      let drawWidth = width;
+      let drawHeight = height;
+      if (imageRatio > targetRatio) {
+        drawHeight = height;
+        drawWidth = height * imageRatio;
+      } else {
+        drawWidth = width;
+        drawHeight = width / imageRatio;
+      }
+      ctx.drawImage(photo.image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+      ctx.restore();
+    },
+
+    buildCollageCopy(entry) {
+      const theme = String(this.data.themeTitle || '').trim();
+      const place = String(this.data.locationName || this.data.spotName || '').trim();
+      const kickerParts = [];
+      if (theme) {
+        kickerParts.push(theme);
+      }
+      if (place && place !== theme) {
+        kickerParts.push(place);
+      }
+      const placeholder = String(this.data.placeholderText || '').trim() || '今天先把这一刻留给自己。';
+      const entryData = entry || {};
+      return {
+        kicker: kickerParts.join(' · ') || '遛遛东澳 · 漫步',
+        title: String(this.data.mission || '').trim() || '这一站的记录',
+        body: String(entryData.noteText || '').trim() || placeholder,
+        companion: String(entryData.companionNote || '').trim()
+          || '66 轻轻跟在一旁，把你停下来注视的那一刻也记在了心里。',
+        date: formatCardDate(this.data.dateLabel) || '',
+        place: place,
+      };
+    },
+
+    drawCollageNote(copy, scale) {
+      const ctx = this.ctx;
+      const configs = COLLAGE_CARD;
+      const note = configs.note;
+      const centerX = (note.x + note.w / 2) * scale;
+      const centerY = (note.y + note.h / 2) * scale;
+      const left = (note.x + note.padLeft) * scale;
+      const innerWidth = (note.w - note.padLeft - note.padRight) * scale;
+      const bottom = Math.min(note.y + note.h - note.padBottom, note.textBottom || note.y + note.h) * scale;
+      let y = (note.y + note.padTop) * scale;
+
+      ctx.save();
+      ctx.translate(centerX, centerY);
+      ctx.rotate((note.rotate * Math.PI) / 180);
+      ctx.translate(-centerX, -centerY);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+
+      // 顶部小字：主题 · 点位
+      const kickerSize = configs.kicker.size * scale;
+      const kickerSpacing = configs.kicker.spacing * scale;
+      ctx.fillStyle = configs.color.kicker;
+      ctx.font = kickerSize + 'px ' + configs.fontFamily.hand;
+      const kickerText = this.ellipsisCollageText(copy.kicker, innerWidth, kickerSpacing);
+      this.drawCollageSpacedText(kickerText, left, y, kickerSpacing);
+      y += kickerSize * configs.kicker.lineHeight + configs.kicker.gap * scale;
+
+      // 标题：任务文案，最多两行，字号逐档缩小
+      const titleSpacing = configs.title.spacing * scale;
+      const titleSizes = configs.title.sizes.map((size) => size * scale);
+      const title = this.fitCollageTitle(copy.title, innerWidth, titleSizes, titleSpacing, configs.title.maxLines);
+      ctx.fillStyle = configs.color.title;
+      ctx.font = title.size + 'px ' + configs.fontFamily.hand;
+      title.lines.forEach((line, index) => {
+        const lineY = y + index * title.size * configs.title.lineHeight;
+        this.drawCollageSpacedText(line, left, lineY, titleSpacing);
+      });
+      y += title.lines.length * title.size * configs.title.lineHeight + configs.title.gap * scale;
+
+      // 用户记录
+      const bodySize = configs.body.size * scale;
+      const bodyLineHeight = bodySize * configs.body.lineHeight;
+      const bodySpacing = configs.body.spacing * scale;
+      const bodyMaxLines = Math.max(1, Math.floor((bottom - y) / bodyLineHeight));
+      ctx.font = bodySize + 'px ' + configs.fontFamily.sans;
+      const bodyLines = this.wrapCollageText(copy.body, innerWidth, bodySpacing);
+      const visibleBody = bodyLines.slice(0, bodyMaxLines);
+      if (bodyLines.length > bodyMaxLines && visibleBody.length) {
+        visibleBody[visibleBody.length - 1] = this.forceEllipsisText(visibleBody[visibleBody.length - 1], innerWidth, bodySpacing);
+      }
+      ctx.fillStyle = configs.color.body;
+      visibleBody.forEach((line, index) => {
+        this.drawCollageSpacedText(line, left, y + index * bodyLineHeight, bodySpacing);
+      });
+      ctx.restore();
+    },
+
+    drawCollageTag(scale) {
+      const ctx = this.ctx;
+      const configs = COLLAGE_CARD;
+      const tag = configs.tag;
+      const centerX = (tag.x + tag.w / 2) * scale;
+      const centerY = (tag.y + tag.h / 2) * scale;
+      const size = tag.size * scale;
+      const spacing = tag.spacing * scale;
+      ctx.save();
+      ctx.translate(centerX, centerY);
+      ctx.rotate((tag.rotate * Math.PI) / 180);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = configs.color.tag;
+      ctx.font = size + 'px ' + configs.fontFamily.hand;
+      const text = tag.text;
+      const width = this.measureCollageText(text, spacing);
+      let cursor = -width / 2;
+      Array.from(text).forEach((char) => {
+        const charWidth = ctx.measureText(char).width;
+        ctx.fillText(char, cursor + charWidth / 2, 0);
+        cursor += charWidth + spacing;
+      });
+      ctx.restore();
+    },
+
+    drawCollageCompanion(copy, scale) {
+      const ctx = this.ctx;
+      const configs = COLLAGE_CARD;
+      const block = configs.block;
+      const centerX = (block.x + block.w / 2) * scale;
+      const centerY = (block.y + block.h / 2) * scale;
+      const left = (block.x + block.padLeft) * scale;
+      const innerWidth = (block.w - block.padLeft - block.padRight) * scale;
+      const bottom = (block.y + block.h - block.padBottom) * scale;
+      let y = (block.y + block.padTop) * scale;
+      const size = block.size * scale;
+      const lineHeight = size * block.lineHeight;
+      const spacing = block.spacing * scale;
+
+      ctx.save();
+      ctx.translate(centerX, centerY);
+      ctx.rotate((block.rotate * Math.PI) / 180);
+      ctx.translate(-centerX, -centerY);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = configs.color.companion;
+      ctx.font = size + 'px ' + configs.fontFamily.sans;
+      const maxLines = Math.max(1, Math.floor((bottom - y) / lineHeight));
+      const lines = this.wrapCollageText(copy.companion, innerWidth, spacing);
+      const visible = lines.slice(0, maxLines);
+      if (lines.length > maxLines && visible.length) {
+        visible[visible.length - 1] = this.forceEllipsisText(visible[visible.length - 1], innerWidth, spacing);
+      }
+      visible.forEach((line, index) => {
+        this.drawCollageSpacedText(line, left, y + index * lineHeight, spacing);
+      });
+      ctx.restore();
+    },
+
+    drawCollageInfo(copy, scale) {
+      const ctx = this.ctx;
+      const configs = COLLAGE_CARD;
+      const info = configs.info;
+      const x = info.x * scale;
+      const maxWidth = info.maxWidth * scale;
+      const spacing = info.letterSpacing * scale;
+      const rows = [
+        '时间：' + (copy.date || '—'),
+        '地点：' + (copy.place || '—'),
+      ];
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = configs.color.info;
+      ctx.strokeStyle = configs.color.infoLine;
+      ctx.lineWidth = Math.max(1, 2 * scale);
+      rows.forEach((row, index) => {
+        let size = info.size * scale;
+        ctx.font = size + 'px ' + configs.fontFamily.serif;
+        while (size > info.minSize * scale && this.measureCollageText(row, spacing) > maxWidth) {
+          size -= 1;
+          ctx.font = size + 'px ' + configs.fontFamily.serif;
+        }
+        const text = this.ellipsisCollageText(row, maxWidth, spacing);
+        const rowY = info.y * scale + index * info.pitch * scale;
+        this.drawCollageSpacedText(text, x, rowY, spacing);
+        const width = this.measureCollageText(text, spacing);
+        ctx.beginPath();
+        ctx.moveTo(x, rowY + size * 1.34);
+        ctx.lineTo(x + width, rowY + size * 1.34);
+        ctx.stroke();
+      });
+      ctx.restore();
+    },
+
+    async renderCollageCard(width, token, entry) {
+      const configs = COLLAGE_CARD;
+      const scale = width / configs.designWidth;
+      const height = Math.max(1, Math.round((width * configs.designHeight) / configs.designWidth));
+      const backgroundPromise = this.loadPackageImage(configs.background);
+      const foregroundPromise = this.loadPackageImage(configs.foreground);
+      const photoSources = (entry.photoSources || []).slice(0, 2);
+      const photoPromise = Promise.all(
+        photoSources.map((src) => this.loadCollagePhoto(src).catch(() => null))
+      );
+      const results = await Promise.all([backgroundPromise, foregroundPromise, photoPromise]);
+      // 手写字体 4.6MB，弱网可能很慢；最多等 5 秒，超时就先用系统楷体出图。
+      await this.waitCollageFont(5000);
+      if (this.renderToken !== token) {
+        return;
+      }
+      const background = results[0];
+      const foreground = results[1];
+      const photos = results[2] || [];
+
+      this.cardHeight = height;
+      const dpr = this.dpr || 2;
+      this.canvasNode.width = Math.round(width * dpr);
+      this.canvasNode.height = Math.round(height * dpr);
+      const ctx = this.ctx;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, width, height);
+
+      if (background) {
+        ctx.drawImage(background, 0, 0, width, height);
+      }
+      const photoRects = configs.photos;
+      photos.forEach((photo, index) => {
+        const rect = photoRects[index] || photoRects[photoRects.length - 1];
+        this.drawCollagePhoto(photo, rect, scale);
+      });
+      if (foreground) {
+        ctx.drawImage(foreground, 0, 0, width, height);
+      }
+
+      const copy = this.buildCollageCopy(entry);
+      this.drawCollageNote(copy, scale);
+      this.drawCollageTag(scale);
+      this.drawCollageCompanion(copy, scale);
+      this.drawCollageInfo(copy, scale);
+      await this.exportCardImage(token, width);
+    },
+
     async renderCard() {
       if (!this.canvasReady || !this.canvasNode || !this.ctx) {
         return;
@@ -1589,6 +2080,13 @@ Component({
       this.setData({ isRendering: true });
 
       const width = this.canvasWidth || CARD_WIDTH;
+
+      // 单条记录带 2 张照片时走拼贴卡；其余情况保持原明信片 / island 背面。
+      const collageEntries = this.buildRenderEntries();
+      if (collageEntries.length === 1 && collageEntries[0].photoSources.length >= 2) {
+        await this.renderCollageCard(width, token, collageEntries[0]);
+        return;
+      }
 
       // island 主题走 M4「明信片背面」专用渲染，默认明信片完全不动。
       if (this.isIslandTheme()) {
