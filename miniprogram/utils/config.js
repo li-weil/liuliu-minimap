@@ -11,8 +11,10 @@ module.exports = {
   dongaoProfileEnabled: true,
   // 岛外「上岛前预览」入口；审核员与岛外用户唯一能看到内容的路径，默认必须开。
   dongaoPreviewEnabled: true,
-  // 东澳岛 AI 对话「遛遛」；置 0/false 时隐藏所有入口，pages/chat 保持兜底页形态。
-  dongaoChatEnabled: true,
+  // 东澳岛 AI 对话「遛遛」：正式版上线先屏蔽（AI 类目要企业主体，拿到再开）。
+  // 关闭时 record 页「问」浮标与 pages/chat 面板均不渲染，tabBar 也不含「问问遛遛」。
+  // 体验版演示走 feature/dongao-island（开关为 true）单独上传，不要在这个分支上改回 true。
+  dongaoChatEnabled: false,
   // 小程序备案号：下来后填在这里；空串时「我的 → 关于」不渲染该行，不许在页面里写死。
   dongaoBeianNumber: '',
   useCloudWalkStorage: true,

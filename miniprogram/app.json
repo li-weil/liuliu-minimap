@@ -45,12 +45,6 @@
         "selectedIconPath": "images/tab-compass-active.png"
       },
       {
-        "pagePath": "pages/chat/chat",
-        "text": "问问遛遛",
-        "iconPath": "images/tab-catface.png",
-        "selectedIconPath": "images/tab-catface-active.png"
-      },
-      {
         "pagePath": "pages/history/history",
         "text": "历史足迹",
         "iconPath": "images/tab-pawprints.png",

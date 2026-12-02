@@ -24,14 +24,34 @@ check('启动页是东澳岛页，index 仍注册为兜底页', () => {
   required.forEach((p) => assert.ok(appJson.pages.includes(p), p + ' 应继续注册'));
 });
 
-check('tabBar 四项为 探索 / 问问遛遛 / 历史足迹 / 我的', () => {
+// tabBar 必须与「问问遛遛」开关一致：开关开 → 四项（含 chat）；上线屏蔽（开关关）→ 三项、不含 chat。
+const chatEnabled = !!require(path.join(MP, 'utils', 'config.js')).dongaoChatEnabled;
+const EXPECT_TABS = chatEnabled
+  ? [
+      ['pages/dongao/dongao', '探索'],
+      ['pages/chat/chat', '问问遛遛'],
+      ['pages/history/history', '历史足迹'],
+      ['pages/profile/profile', '我的'],
+    ]
+  : [
+      ['pages/dongao/dongao', '探索'],
+      ['pages/history/history', '历史足迹'],
+      ['pages/profile/profile', '我的'],
+    ];
+
+check('tabBar 与 dongaoChatEnabled 一致（开=四项含 chat，关=三项不含 chat）', () => {
   const list = appJson.tabBar && appJson.tabBar.list;
   assert.ok(Array.isArray(list), 'tabBar.list 缺失');
-  assert.deepStrictEqual(list.map((item) => item.pagePath), ['pages/dongao/dongao', 'pages/chat/chat', 'pages/history/history', 'pages/profile/profile']);
-  assert.deepStrictEqual(list.map((item) => item.text), ['探索', '问问遛遛', '历史足迹', '我的']);
+  assert.deepStrictEqual(list.map((item) => item.pagePath), EXPECT_TABS.map((item) => item[0]));
+  assert.deepStrictEqual(list.map((item) => item.text), EXPECT_TABS.map((item) => item[1]));
+  assert.strictEqual(
+    list.some((item) => item.pagePath === 'pages/chat/chat'),
+    chatEnabled,
+    'tabBar 是否包含问问遛遛必须与 dongaoChatEnabled 一致'
+  );
 });
 
-check('tabBar 四项都配了图标：素材存在、PNG、81x81、≤ 40KB', () => {
+check('tabBar 每一项都配了图标：素材存在、PNG、81x81、≤ 40KB', () => {
   const list = appJson.tabBar.list;
   const LIMIT_BYTES = 40 * 1024;
   list.forEach((item) => {

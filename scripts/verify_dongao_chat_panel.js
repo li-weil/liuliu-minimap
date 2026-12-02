@@ -83,10 +83,9 @@ check('① services/api.js：dongaoChat 端点按合同归一化，且列入 CLO
   assert.ok(block.indexOf('web:') === -1, 'dongaoChat 不应有 Web 分支');
 });
 
-check('② utils/config.js：dongaoChatEnabled 开关存在且默认开', () => {
+check('② utils/config.js：dongaoChatEnabled 开关存在且为布尔', () => {
   assert.ok(configJs.indexOf('dongaoChatEnabled') > -1, '缺少 dongaoChatEnabled');
   assert.strictEqual(typeof config.dongaoChatEnabled, 'boolean');
-  assert.strictEqual(config.dongaoChatEnabled, true);
 });
 
 check('③a normalizeMessages：脏 storage 只保留合法消息、补齐去重 id、截断超长内容', () => {
@@ -404,7 +403,7 @@ check('⑤ chat-panel.js：属性 / 事件齐全，请求只经过 services/chat
   assert.strictEqual(panelJson.component, true, 'chat-panel.json 必须声明 component');
 });
 
-check('⑥ pages/chat：开关开 → tab 面板；开关关 → 兜底分支；单行手写标题；tabBar 注册不动', () => {
+check('⑥ pages/chat：开关开 → tab 面板；开关关 → 兜底分支；单行手写标题；tabBar 跟随开关', () => {
   assert.ok(pageJs.indexOf("require('../../utils/config')") > -1, 'chat 页需要读取开关');
   assert.ok(/chatEnabled: .*dongaoChatEnabled/.test(pageJs), 'chatEnabled 应绑定 dongaoChatEnabled');
   assert.ok(pageWxml.indexOf('<chat-panel wx:if="{{chatEnabled}}" entry="tab" visible="{{true}}" disabled="{{false}}" />') > -1, '缺少开关打开的 tab 面板分支');
@@ -432,8 +431,18 @@ check('⑥ pages/chat：开关开 → tab 面板；开关关 → 兜底分支；
   const appJson = JSON.parse(read('app.json'));
   assert.ok(appJson.pages.indexOf('pages/chat/chat') > -1, 'app.json 里 pages/chat 不能被摘');
   assert.strictEqual(appJson.pages[0], 'pages/dongao/dongao');
-  assert.strictEqual(appJson.tabBar.list[1].pagePath, 'pages/chat/chat', 'tabBar 第 2 项必须还是 chat');
-  assert.strictEqual(appJson.tabBar.list.length, 4);
+  // tabBar 跟随开关：开关开时 chat 仍是第 2 项；上线屏蔽（开关关）时四项收为三项、不含 chat。
+  const chatEnabled = !!config.dongaoChatEnabled;
+  assert.strictEqual(appJson.tabBar.list.length, chatEnabled ? 4 : 3, 'tabBar 项数应随 dongaoChatEnabled 变化');
+  if (chatEnabled) {
+    assert.strictEqual(appJson.tabBar.list[1].pagePath, 'pages/chat/chat', 'tabBar 第 2 项必须还是 chat');
+  } else {
+    assert.strictEqual(
+      appJson.tabBar.list.some((item) => item.pagePath === 'pages/chat/chat'),
+      false,
+      '开关关闭时 tabBar 不许再挂问问遛遛'
+    );
+  }
 });
 
 check('① services/chat.js：只走 callApi(dongaoChat)，messages ≤8 且只传 role/content，context 原样带 entry', () => {

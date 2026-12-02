@@ -92,6 +92,7 @@
 ### 二期入口 `miniprogram/pages/dongao`（2026-11-19 起，同 AppID 裁剪）
 
 - 小程序只保留东澳岛体验，四 tab 为 探索 `pages/dongao` / 问问遛遛 `pages/chat` / 历史足迹 `pages/history` / 我的 `pages/profile`。
+- 上线屏蔽期（`release/launch-1.0` 分支，`utils/config.js` 的 `dongaoChatEnabled: false`）：tabBar 收为三项 探索 / 历史足迹 / 我的，「问问遛遛」入口（tab + 记录页浮标）全部不渲染，`pages/chat` 仍注册但不可达。上传顺序与恢复步骤见 `docs/上线屏蔽AI对话说明.md`。
 - `pages/index` 降级为兜底页：`onLoad` 第一件事是 `reLaunch` 到 `pages/dongao/dongao`，只负责接住已经发出去的旧链接；不要在这个页面里加新功能。
 - 同行页面（`team-*`）继续注册、`history` 零改动：不要清空同行记录，也不要改 `albumStats` 的统计口径。
 - 分享落点统一 `/pages/dongao/dongao`，品牌口径「遛遛东澳」。
